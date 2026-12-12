@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
   <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
             --ok:#1f6f3f; --okbg:#e8f4ec; --bad:#9b2c2c; --badbg:#f9e9e9; --warnbg:#fff6dc; }
@@ -132,6 +132,7 @@
     .spin { display:inline-block; width:16px; height:16px; border:2px solid rgba(0,0,0,.15); border-top-color:var(--navy); border-radius:50%;
             animation:sp .8s linear infinite; vertical-align:-3px; }
     @keyframes sp { to { transform:rotate(360deg); } }
+    #reload.busy { animation:sp 1s linear infinite; opacity:.75; }
     .preview { white-space:pre-wrap; font-size:14px; background:#e9f1ff; border-radius:14px; padding:10px 12px; margin-top:6px; }
     a { color:var(--navy); }
   </style>
@@ -178,10 +179,31 @@
       .then(r => { if (!r.ok) throw new Error('The lodge spreadsheet didn\'t answer (error ' + r.status + '). Try again in a minute.'); return r.json(); })
       .then(r => { if (!r.ok) throw new Error(r.error || 'Something went wrong.'); return r.result; });
   }
+  // On the lodge website the app keeps its last data on this device, so it opens instantly and then
+  // updates in the background (Google takes several seconds to read the sheet).
+  const CACHE_ID = 'fopBoardData', CACHE_TAG = KEY.slice(0, 16);
+  function cacheLoad() {
+    if (!API_URL || !KEY) return null;
+    try { const c = JSON.parse(localStorage.getItem(CACHE_ID) || 'null'); return c && c.tag === CACHE_TAG && c.d ? c : null; } catch (e) { return null; }
+  }
+  function cacheSave(d) { if (API_URL) try { localStorage.setItem(CACHE_ID, JSON.stringify({ tag: CACHE_TAG, at: Date.now(), d: d })); } catch (e) {} }
+  function cacheClear() { try { localStorage.removeItem(CACHE_ID); } catch (e) {} }
+  function showHeader(d) { $('hTitle').textContent = d.lodgeName || LODGE; $('hSub').textContent = 'FOP Board · ' + d.me; }
+  let loading = null;
   function load(quiet) {
     if (!quiet) $('view').innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>';
-    return api('boot').then(d => { D = d; loadedAt = Date.now(); $('hTitle').textContent = d.lodgeName || LODGE; $('hSub').textContent = 'FOP Board · ' + d.me; render(); })
-      .catch(e => { if (!quiet || !D) $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>'; else toast(e.message, true); });
+    if (loading) return loading;
+    $('reload').classList.add('busy');
+    loading = api('boot').then(d => {
+      D = d; loadedAt = Date.now(); cacheSave(d); showHeader(d);
+      // Don't redraw under someone who is typing (the composer or a search box); the new data is used next time.
+      const f = document.activeElement;
+      if (!quiet || !(f && $('view').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) render();
+    }).catch(e => {
+      if (/isn't valid/.test(e.message)) { cacheClear(); D = null; }
+      if (!quiet || !D) $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>'; else toast(e.message, true);
+    }).finally(() => { loading = null; $('reload').classList.remove('busy'); });
+    return loading;
   }
 
   /* ---------- ui helpers ---------- */
@@ -590,7 +612,8 @@
         (r.queued ? '<div style="margin-top:10px"><b>' + r.queued + ' text' + (r.queued === 1 ? ' is' : 's are') + ' waiting for the iPhone.</b></div><div class="btns">' + textsButton(r.queued) + '</div>' : '') +
         (test ? '<div class="hint" style="margin-top:8px">Your message is still below. When it looks right, change <b>Send to</b> and tap Send.</div>' : '') + '</div>';
       if (!test) DRAFT = DRAFT_DEFAULT();
-      load(true).then(() => { TAB = 'send'; render(); });
+      TAB = 'send'; render(); window.scrollTo(0, 0);
+      load(true);
     }).catch(e => { working(btn, false); note($('sMsg'), 'err', e.message); });
   }
 
@@ -798,7 +821,12 @@
       const btn = $('eSave'); working(btn, true, 'Saving…');
       api('member', { p: p }).then(r => {
         toast(r.added ? 'Added ' + p.first + ' ' + p.last + ' (' + r.id + ').' : r.changed ? 'Saved.' : 'Nothing changed.');
-        closeSheet(); load(true).then(() => memberDetail(r.id));
+        const g = String(p.groups || '').split(',').map(x => x.trim()).filter(String).join(', ');
+        const local = { id: r.id, first: p.first, last: p.last, email: p.email, phone: p.phone, status: p.status, groups: g,
+                        notes: p.notes, emailOk: p.emailOk, textOk: p.textOk };
+        const had = D.members.find(m => m.id === r.id);
+        if (had) Object.assign(had, local); else D.members.push(Object.assign({ consent: '', updated: '' }, local));
+        closeSheet(); memberDetail(r.id); load(true);
       }).catch(e => { working(btn, false); note($('eMsg'), 'err', e.message); });
     };
   }
@@ -925,10 +953,13 @@
 
   /* ---------- start ---------- */
   $('hTitle').textContent = LODGE;
-  $('reload').onclick = () => load(false);
+  $('reload').onclick = () => load(!!D);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - loadedAt > 30000 && $('sheet').classList.contains('hidden')) load(true); });
   if (BOOT_ERROR || !KEY) { renderTabs(); $('view').innerHTML = '<div class="card note err">' + esc(BOOT_ERROR || 'Missing key.') + '</div>'; }
-  else load(false);
+  else {
+    const c = cacheLoad();
+    if (c) { D = c.d; showHeader(D); render(); load(true); } else load(false);
+  }
 </script>
 </body>
 </html>
