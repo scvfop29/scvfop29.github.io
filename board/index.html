@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FOP Board">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#13294b">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <title>FOP Board</title>
+  <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
+            --ok:#1f6f3f; --okbg:#e8f4ec; --bad:#9b2c2c; --badbg:#f9e9e9; --warnbg:#fff6dc; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { margin:0; background:var(--bg); }
+    body { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif; font-size:16px; color:var(--ink);
+           padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
+    header { position:sticky; top:0; z-index:20; background:var(--navy); color:#fff; border-bottom:3px solid var(--gold);
+             padding:calc(10px + env(safe-area-inset-top)) 14px 10px; display:flex; align-items:center; gap:10px; }
+    header .t { flex:1; min-width:0; }
+    header .t1 { font-weight:700; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    header .t2 { font-size:12px; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    header button { background:transparent; border:1px solid rgba(255,255,255,.5); color:#fff; border-radius:8px; padding:6px 10px;
+                    font-size:15px; cursor:pointer; }
+    nav.tabs { position:fixed; left:0; right:0; bottom:0; z-index:20; background:#fff; border-top:1px solid var(--line);
+               display:flex; padding-bottom:env(safe-area-inset-bottom); }
+    nav.tabs button { flex:1; background:none; border:0; padding:9px 2px 10px; font-size:12px; color:var(--muted); cursor:pointer;
+                      display:flex; flex-direction:column; align-items:center; gap:3px; font-weight:600; }
+    nav.tabs button svg { width:24px; height:24px; }
+    nav.tabs button.on { color:var(--navy); }
+    nav.tabs button.on svg { stroke:var(--gold); }
+    @media (min-width:900px) {
+      body { padding-bottom:20px; }
+      nav.tabs { position:sticky; top:62px; bottom:auto; border-top:0; border-bottom:1px solid var(--line); justify-content:center; }
+      nav.tabs button { flex:none; width:130px; flex-direction:row; justify-content:center; font-size:15px; padding:12px; gap:8px; }
+      nav.tabs button svg { width:20px; height:20px; }
+    }
+    main { max-width:760px; margin:0 auto; padding:14px; }
+    h2 { font-size:20px; margin:4px 0 12px; color:var(--navy); }
+    h3 { font-size:16px; margin:0 0 8px; color:var(--navy); }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .card.warn { background:var(--warnbg); border-color:#e8d48a; }
+    .card.click { cursor:pointer; }
+    .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:12px; }
+    @media (min-width:600px) { .grid { grid-template-columns:repeat(3, 1fr); } }
+    .act { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 10px; text-align:center; cursor:pointer;
+           font-weight:700; color:var(--navy); font-size:15px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .act svg { width:28px; height:28px; stroke:var(--navy); }
+    .act:active, .row:active, .card.click:active { background:#f4f6fa; }
+    .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px 14px; }
+    .stat .n { font-size:24px; font-weight:800; color:var(--navy); line-height:1.1; }
+    .stat .l { font-size:13px; color:var(--muted); }
+    .muted { color:var(--muted); }
+    .small { font-size:13px; }
+    .row { display:flex; align-items:center; gap:10px; padding:12px 4px; border-bottom:1px solid #edf0f5; cursor:pointer; }
+    .row:last-child { border-bottom:0; }
+    .row .main { flex:1; min-width:0; }
+    .row .name { font-weight:600; }
+    .row .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    .row .right { text-align:right; font-size:14px; white-space:nowrap; }
+    .pill { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:#eef1f6; color:var(--navy);
+            margin-left:4px; vertical-align:1px; }
+    .pill.bad { background:var(--badbg); color:var(--bad); }
+    .pill.ok { background:var(--okbg); color:var(--ok); }
+    .pill.gold { background:#f7efd2; color:#7a5f0b; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; font:inherit; font-weight:700; font-size:16px;
+           padding:12px 16px; border-radius:10px; border:1px solid var(--navy); background:#fff; color:var(--navy); cursor:pointer;
+           text-decoration:none; }
+    .btn.primary { background:var(--navy); color:#fff; }
+    .btn.green { background:var(--ok); border-color:var(--ok); color:#fff; }
+    .btn.danger { border-color:var(--bad); color:var(--bad); }
+    .btn.wide { width:100%; }
+    .btn.sm { font-size:14px; padding:8px 12px; }
+    .btn:disabled { opacity:.5; cursor:default; }
+    .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    .btns .btn { flex:1 1 auto; }
+    label.f { display:block; font-weight:700; margin:14px 0 5px; font-size:15px; }
+    label.f .hint { font-weight:400; }
+    .hint { color:var(--muted); font-size:13px; }
+    input[type=text], input[type=email], input[type=tel], input[type=date], input[type=time], input[type=number], input[type=search],
+    select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px;
+                       background:#fff; color:var(--ink); }
+    textarea { resize:vertical; }
+    .two { display:flex; gap:10px; } .two > * { flex:1; min-width:0; }
+    .checks label { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:16px; cursor:pointer; }
+    .checks input { width:22px; height:22px; flex:none; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { font-size:14px; padding:7px 11px; border:1px solid var(--line); border-radius:20px; background:#fff; cursor:pointer; }
+    .chip.on { border-color:var(--navy); background:var(--navy); color:#fff; }
+    .seg { display:flex; border:1px solid var(--navy); border-radius:10px; overflow:hidden; }
+    .seg button { flex:1; font:inherit; font-weight:700; font-size:15px; padding:10px 6px; border:0; background:#fff; color:var(--navy); cursor:pointer; }
+    .seg button + button { border-left:1px solid var(--navy); }
+    .seg button.on { background:var(--navy); color:#fff; }
+    .box { background:#f7f8fb; border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 12px; border-radius:8px;
+           margin-top:10px; white-space:pre-wrap; font-size:14px; }
+    .note { padding:12px; border-radius:10px; margin-top:12px; white-space:pre-wrap; }
+    .note.ok { background:var(--okbg); color:var(--ok); }
+    .note.err { background:var(--badbg); color:var(--bad); }
+    .hidden { display:none !important; }
+    .empty { text-align:center; color:var(--muted); padding:18px 8px; }
+    .picks { border:1px solid var(--line); border-radius:10px; margin-top:6px; max-height:240px; overflow:auto; background:#fff; }
+    .picks .row { padding:10px 12px; }
+    .picked { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--navy); border-radius:10px; background:#f4f6fa; }
+    .picked .main { flex:1; font-weight:700; }
+    .kv { display:grid; grid-template-columns:110px 1fr; gap:6px 10px; font-size:15px; }
+    .kv .k { color:var(--muted); }
+    .kv .v { word-break:break-word; }
+    details { margin-top:8px; }
+    details summary { cursor:pointer; font-weight:700; color:var(--navy); padding:6px 0; }
+    .list-names { font-size:14px; line-height:1.6; }
+    .qr { display:flex; justify-content:center; padding:10px; background:#fff; }
+    .qr img, .qr canvas { width:min(78vw, 320px); height:auto; }
+    #backdrop { position:fixed; inset:0; background:rgba(10,20,40,.45); z-index:40; }
+    #sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#fff; border-radius:16px 16px 0 0; max-height:92vh;
+             overflow:auto; padding:0 16px calc(20px + env(safe-area-inset-bottom)); box-shadow:0 -8px 30px rgba(0,0,0,.2); }
+    @media (min-width:700px) { #sheet { left:50%; right:auto; width:640px; transform:translateX(-50%); bottom:auto; top:5vh;
+                                        border-radius:16px; max-height:90vh; padding-bottom:20px; } }
+    #sheet .sh { position:sticky; top:0; background:#fff; display:flex; align-items:center; gap:10px; padding:14px 0 10px;
+                 border-bottom:1px solid #edf0f5; margin-bottom:6px; z-index:2; }
+    #sheet .sh .t { flex:1; font-weight:800; font-size:18px; color:var(--navy); }
+    #sheet .sh button { border:0; background:#eef1f6; border-radius:20px; width:34px; height:34px; font-size:18px; cursor:pointer; }
+    #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(86px + env(safe-area-inset-bottom)); z-index:60;
+             background:#1b1b1b; color:#fff; padding:11px 16px; border-radius:10px; font-size:15px; max-width:90vw; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+    #toast.err { background:var(--bad); }
+    .spin { display:inline-block; width:16px; height:16px; border:2px solid rgba(0,0,0,.15); border-top-color:var(--navy); border-radius:50%;
+            animation:sp .8s linear infinite; vertical-align:-3px; }
+    @keyframes sp { to { transform:rotate(360deg); } }
+    .preview { white-space:pre-wrap; font-size:14px; background:#e9f1ff; border-radius:14px; padding:10px 12px; margin-top:6px; }
+    a { color:var(--navy); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="t"><div class="t1" id="hTitle"></div><div class="t2" id="hSub">FOP Board</div></div>
+    <button id="reload" title="Refresh" aria-label="Refresh">&#8635;</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="view"><div class="empty"><span class="spin"></span> Loading…</div></main>
+  <div id="backdrop" class="hidden"></div>
+  <div id="sheet" class="hidden" role="dialog" aria-modal="true"><div class="sh"><div class="t" id="shTitle"></div><button id="shClose" aria-label="Close">&times;</button></div><div id="shBody"></div></div>
+  <div id="toast" class="hidden"></div>
+
+<script>
+  const KEY = (function () {
+    const fromUrl = new URLSearchParams(location.hash.slice(1)).get('k') || new URLSearchParams(location.search).get('k') || '';
+    let k = /^[0-9a-f]{64}$/.test(fromUrl) ? fromUrl : '';
+    try { if (k) localStorage.setItem('fopBoardKey', k); else k = localStorage.getItem('fopBoardKey') || ''; } catch (e) {}
+    if (k && location.hash !== '#k=' + k) history.replaceState(null, '', location.pathname + '#k=' + k);
+    return k;
+  })();
+  const LODGE = 'FOP Board';
+  const BOOT_ERROR = KEY ? '' : 'This page needs your private board app link. Make one in the lodge spreadsheet: FOP Tools > Board app for my phone & computer.';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const money = n => '$' + (Number(n) || 0).toFixed(2).replace(/\.00$/, '');
+  const money2 = n => '$' + (Number(n) || 0).toFixed(2);
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let D = null, TAB = 'home', loadedAt = 0, busy = false;
+
+  /* ---------- server ---------- */
+  // On the lodge's GitHub site the page talks to the sheet with fetch and no Google cookies, so it
+  // works whatever Google accounts the browser has. Served by Apps Script, it uses google.script.run.
+  const API_URL = window.FOP_API || '';
+  function api(action, args) {
+    if (!API_URL) return new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => bad(e && e.message ? e : new Error(String(e))))
+      .boardApi(KEY, action, args || {}));
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ api: 'board', k: KEY, action: action, args: args || {} }) })
+      .catch(() => { throw new Error('Couldn\'t reach the lodge spreadsheet. Check your internet connection and try again.'); })
+      .then(r => { if (!r.ok) throw new Error('The lodge spreadsheet didn\'t answer (error ' + r.status + '). Try again in a minute.'); return r.json(); })
+      .then(r => { if (!r.ok) throw new Error(r.error || 'Something went wrong.'); return r.result; });
+  }
+  function load(quiet) {
+    if (!quiet) $('view').innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>';
+    return api('boot').then(d => { D = d; loadedAt = Date.now(); $('hTitle').textContent = d.lodgeName || LODGE; $('hSub').textContent = 'FOP Board · ' + d.me; render(); })
+      .catch(e => { if (!quiet || !D) $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>'; else toast(e.message, true); });
+  }
+
+  /* ---------- ui helpers ---------- */
+  let toastTimer;
+  function toast(text, err) {
+    const t = $('toast'); t.textContent = text; t.className = err ? 'err' : ''; clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 6000 : 3200);
+  }
+  function openSheet(title, html) {
+    $('shTitle').textContent = title; $('shBody').innerHTML = html;
+    $('sheet').classList.remove('hidden'); $('backdrop').classList.remove('hidden'); $('sheet').scrollTop = 0;
+  }
+  function closeSheet() { $('sheet').classList.add('hidden'); $('backdrop').classList.add('hidden'); $('shBody').innerHTML = ''; }
+  $('shClose').onclick = closeSheet; $('backdrop').onclick = closeSheet;
+  function note(el, kind, text) { el.className = 'note ' + kind; el.textContent = text; el.classList.remove('hidden'); }
+  function working(btn, on, label) {
+    if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spin"></span> ' + esc(label || 'Working…'); btn.disabled = true; }
+    else { btn.innerHTML = btn.dataset.label || btn.innerHTML; btn.disabled = false; }
+  }
+  function opts(items, placeholder, sel) {
+    return (placeholder != null ? '<option value="">' + esc(placeholder) + '</option>' : '') +
+      items.map(i => '<option value="' + esc(i.value) + '"' + (String(i.value) === String(sel) ? ' selected' : '') + '>' + esc(i.label) + '</option>').join('');
+  }
+  const ICON = {
+    home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+    send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+    raffle: '<path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 0 0-4V5H3z" transform="translate(0 1)"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    members: '<circle cx="9" cy="8" r="4"/><path d="M1 21c0-4 4-6 8-6s8 2 8 6"/><path d="M17 4a4 4 0 0 1 0 8"/><path d="M23 21c0-3-2-5-5-6"/>',
+    events: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    dues: '<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+    phone: '<path d="M5 2h4l2 5-3 2a11 11 0 0 0 7 7l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 4a2 2 0 0 1 2-2"/>',
+  };
+  const svg = (n, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' +
+    (extra || '') + '>' + ICON[n] + '</svg>';
+
+  const TABS = [['home', 'Home'], ['send', 'Send'], ['raffle', 'Raffle'], ['members', 'Members'], ['events', 'Events']];
+  function renderTabs() {
+    $('tabs').innerHTML = TABS.map(t => '<button data-tab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + svg(t[0]) + '<span>' + t[1] + '</span></button>').join('');
+    $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.tab));
+  }
+  function go(tab) { TAB = tab; window.scrollTo(0, 0); render(); }
+  function render() {
+    renderTabs();
+    if (!D) return;
+    ({ home: renderHome, send: renderSend, raffle: renderRaffle, members: renderMembers, events: renderEvents })[TAB]();
+  }
+
+  function memberById(id) { return (D.members || []).find(m => m.id === id); }
+  function eventById(id) { return (D.events || []).find(e => e.id === id); }
+  function fullName(m) { return m.first + ' ' + m.last; }
+  function shortcutUrl() { return 'shortcuts://run-shortcut?name=' + encodeURIComponent(D.shortcutName); }
+  function textsButton(n) {
+    return IOS
+      ? '<a class="btn green wide" href="' + esc(shortcutUrl()) + '">Send ' + n + ' text' + (n === 1 ? '' : 's') + ' now (runs ' + esc(D.shortcutName) + ')</a>'
+      : '<div class="hint">Run the <b>' + esc(D.shortcutName) + '</b> shortcut on the iPhone to send ' + (n === 1 ? 'it' : 'them') + '.</div>';
+  }
+
+  /* ---------- member picker (search box + results) ---------- */
+  // Mounts into el. opts: { allowOther, onPick(member|null, otherName), selected }
+  function memberPicker(el, o) {
+    o = o || {};
+    let picked = o.selected ? memberById(o.selected) : null;
+    function draw() {
+      if (picked) {
+        el.innerHTML = '<div class="picked"><div class="main">' + esc(fullName(picked)) + ' <span class="hint">' + esc(picked.id) + '</span></div>' +
+          '<button type="button" class="btn sm" data-x>Change</button></div>';
+        el.querySelector('[data-x]').onclick = () => { picked = null; draw(); o.onPick && o.onPick(null); el.querySelector('input').focus(); };
+        return;
+      }
+      el.innerHTML = '<input type="search" placeholder="Type a name' + (o.allowOther ? ' (member or not)' : '') + '" autocomplete="off"><div class="picks hidden"></div>' +
+        (o.allowOther ? '<div class="hint" style="margin-top:6px">Not a member? Just type their full name and tap "Use this name".</div>' : '');
+      const inp = el.querySelector('input'), list = el.querySelector('.picks');
+      inp.oninput = () => {
+        const q = inp.value.trim().toLowerCase();
+        if (!q) { list.classList.add('hidden'); o.onPick && o.onPick(null, ''); return; }
+        const hits = D.members.filter(m => (fullName(m) + ' ' + m.last + ', ' + m.first + ' ' + m.id).toLowerCase().indexOf(q) !== -1).slice(0, 12);
+        list.innerHTML = hits.map(m => '<div class="row" data-id="' + esc(m.id) + '"><div class="main"><div class="name">' + esc(m.last + ', ' + m.first) +
+          '</div><div class="sub">' + esc([m.id, m.phone, m.status !== 'Active' ? m.status : ''].filter(Boolean).join(' · ')) + '</div></div></div>').join('') +
+          (o.allowOther ? '<div class="row" data-other="1"><div class="main"><div class="name">Use this name: ' + esc(inp.value.trim()) + '</div><div class="sub">Not in the member list</div></div></div>' : '') +
+          (!hits.length && !o.allowOther ? '<div class="empty">No members match.</div>' : '');
+        list.classList.remove('hidden');
+        list.querySelectorAll('[data-id]').forEach(r => r.onclick = () => { picked = memberById(r.dataset.id); draw(); o.onPick && o.onPick(picked); });
+        const other = list.querySelector('[data-other]');
+        if (other) other.onclick = () => { list.classList.add('hidden'); o.onPick && o.onPick(null, inp.value.trim(), true); other.remove(); inp.blur(); };
+        if (o.allowOther) o.onPick && o.onPick(null, inp.value.trim());
+      };
+    }
+    draw();
+    return { get: () => picked };
+  }
+
+  /* =====================================================================
+   * HOME
+   * ===================================================================== */
+  function renderHome() {
+    const c = D.counts, dues = D.dues, rf = D.raffle, tx = D.texts;
+    let h = '';
+    if (D.smsProvider === 'iphone' && (tx.waiting || tx.stuck)) {
+      h += '<div class="card warn">';
+      if (tx.waiting) h += '<h3>' + tx.waiting + ' text' + (tx.waiting === 1 ? '' : 's') + ' waiting to go out</h3>' + textsButton(tx.waiting) +
+        '<div class="btns"><button class="btn sm danger" id="cancelTexts">Cancel the waiting texts</button></div>';
+      if (tx.stuck) h += '<h3 style="margin-top:' + (tx.waiting ? 14 : 0) + 'px">' + tx.stuck + ' picked up by the iPhone but not confirmed</h3>' +
+        '<div class="small">The Shortcut probably stopped part way, so some may have gone out already.</div>' +
+        '<div class="btns"><button class="btn sm" id="requeue">Put them back in the queue</button></div>';
+      h += '</div>';
+    }
+    h += '<div class="grid">' +
+      act('send', 'Send a message', 'q-send') + act('raffle', 'Raffle tickets', 'q-raffle') + act('dues', 'Record dues', 'q-dues') +
+      act('events', 'New event', 'q-event') + act('search', 'Find a member', 'q-find') + act('plus', 'Add a member', 'q-add') + '</div>';
+
+    const up = D.events.filter(e => e.upcoming).reverse();
+    h += '<div class="card"><h3>Upcoming events</h3>' + (up.length ? up.map(e =>
+      '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today ? ' <span class="pill gold">Today</span>' : '') +
+      '</div><div class="sub">' + esc([e.date, e.time].filter(Boolean).join(' at ')) + '</div></div><div class="right"><b>' + e.yes + '</b> yes' +
+      (e.heads > e.yes ? ' (' + e.heads + ')' : '') + '<div class="sub">' + e.noReply + ' no reply</div></div></div>').join('')
+      : '<div class="muted small">No upcoming events. <a href="#" id="hNewEv">Create one</a></div>') + '</div>';
+
+    h += '<div class="card"><h3>Members</h3><div class="stats">' + stat(c.current, 'current members') + stat(c.email, 'can be emailed') +
+      stat(c.text, 'agreed to texts') + stat(c.unreachable.length, 'no email or text') + '</div>' +
+      (c.unreachable.length ? '<div class="hint" style="margin-top:8px">No way to reach: ' + esc(c.unreachable.join(', ')) + '</div>' : '') + '</div>';
+
+    if (dues.year) h += '<div class="card click" id="hDues"><h3>Dues ' + esc(dues.year) + '</h3><div class="stats">' + stat(dues.paid, 'paid in full') +
+      stat(dues.unpaid, 'still owe') + stat(money(dues.collected), 'collected') + stat(money(dues.owed), 'outstanding') + '</div></div>';
+
+    if (rf) h += '<div class="card click" id="hRaffle"><h3>Raffle</h3><div class="stats">' + stat(rf.out + ' / ' + rf.total, 'tickets handed out') +
+      stat(rf.left, 'tickets left') + stat(money(rf.collected), 'cash collected') + stat(money(rf.owed), 'still owed') + '</div></div>';
+
+    h += '<div class="card"><h3>Recent messages</h3>' + (D.recent.length ? D.recent.map(r =>
+      '<div class="row" style="cursor:default"><div class="main"><div class="name">' + esc(r.subject || '(no subject)') + '</div><div class="sub">' +
+      esc(r.sent + ' · ' + r.audience) + '</div>' + (r.problems ? '<div class="sub" style="color:var(--bad)">Problems: ' + esc(r.problems) + '</div>' : '') +
+      '</div><div class="right">' + esc(r.emails) + ' emails<div class="sub">' + esc(r.texts) + ' texts</div></div></div>').join('')
+      : '<div class="muted small">Nothing sent yet.</div>') + '</div>';
+
+    h += '<div class="card small muted">' + (D.smsProvider === 'iphone' ? 'Last text sent: ' + esc(D.texts.lastSent || 'none yet') + ' · ' : '') +
+      'Emails left today: ' + D.emailQuota + ' · <a href="#" id="install">Put this app on your phone or computer</a></div>';
+    $('view').innerHTML = h;
+
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); fn(); }; };
+    on('q-send', () => go('send'));
+    on('q-raffle', () => go('raffle'));
+    on('q-dues', () => duesForm());
+    on('q-event', () => eventForm());
+    on('hNewEv', () => eventForm());
+    on('q-find', () => { go('members'); setTimeout(() => $('mSearch') && $('mSearch').focus(), 50); });
+    on('q-add', () => memberForm(null));
+    on('hDues', () => { MFILTER = 'owes'; go('members'); });
+    on('hRaffle', () => go('raffle'));
+    on('install', installHelp);
+    document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
+    on('cancelTexts', () => {
+      if (!confirm('Cancel all ' + D.texts.waiting + ' waiting texts? The Shortcut will not send them.')) return;
+      api('cancelTexts').then(r => { toast('Canceled ' + r.canceled + ' texts.'); load(true); }).catch(e => toast(e.message, true));
+    });
+    on('requeue', () => {
+      if (!confirm('Put them back in the queue? Some members may get the same text twice.')) return;
+      api('requeueTexts').then(r => { toast(r.requeued + ' texts are waiting again.'); load(true); }).catch(e => toast(e.message, true));
+    });
+  }
+  function act(icon, label, id) { return '<div class="act" id="' + id + '">' + svg(icon) + '<span>' + esc(label) + '</span></div>'; }
+  function stat(n, l) { return '<div class="stat"><div class="n">' + esc(n) + '</div><div class="l">' + esc(l) + '</div></div>'; }
+
+  function installHelp() {
+    const onPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const myLink = D.boardBase ? D.boardBase + KEY : '';
+    openSheet('Put the board app on your device',
+      '<h3>iPhone or iPad</h3>' +
+      (!onPhone && myLink ? '<div class="qr" id="instQr" style="max-width:220px;margin:6px auto"></div>' : '') +
+      '<ol class="small">' + (onPhone ? '<li>Make sure this page is open in <b>Safari</b>.</li>'
+                                       : '<li>Point your iPhone <b>Camera</b> at this code and tap the link. It opens in Safari.</li>') +
+      '<li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>' +
+      '<p class="small">After a send with texts, the green <b>Send texts now</b> button opens your <b>' + esc(D.shortcutName) + '</b> shortcut for you.</p>' +
+      '<h3>Windows or Mac computer</h3><ol class="small"><li>Open this link in your <b>regular</b> Chrome or Edge window (Guest windows can\'t keep apps).</li>' +
+      '<li><b>Chrome:</b> menu (&#8942;) &gt; <b>Cast, save, and share</b> &gt; <b>Install page as app</b>.</li>' +
+      '<li><b>Edge:</b> menu (&hellip;) &gt; <b>Apps</b> &gt; <b>Install this site as an app</b>.</li></ol>' +
+      '<p class="small">It opens in its own window with its own taskbar or Dock icon.</p>' +
+      '<p class="small"><b>No Google sign-in needed.</b> The app doesn\'t use whatever Google accounts your phone or browser is signed in to. Your link is what says who you are. Use the same link on all your devices. Don\'t make a second one, because that turns this one off.</p>' +
+      '<p class="small muted">This link is yours. Anyone who has it can message members, so don\'t share it.</p>');
+    if ($('instQr') && window.QRCode) new QRCode($('instQr'), { text: myLink, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.L });
+  }
+
+  /* =====================================================================
+   * SEND
+   * ===================================================================== */
+  const TEMPLATES = {
+    meeting: { n: 'Meeting notice', s: 'Monthly Lodge Meeting', b: 'Hello {first},\n\nOur monthly lodge meeting is coming up. Please plan to attend. We will cover old business, new business, and committee reports.\n\nDetails are below. Please let us know if you can make it.\n\nFraternally,\nThe Secretary' },
+    event: { n: 'Event', s: 'You\'re invited', b: 'Hello {first},\n\nYou and your family are invited! Details are below. Please RSVP so we can plan food and seating.\n\nFraternally,\nThe Board' },
+    raffle: { n: 'Raffle tickets', s: 'Cash Raffle: $2,000 grand prize, tickets $20', noRsvp: true, flier: true,
+              b: 'Hello {first},\n\nGood news: our Cash Raffle tickets are finally in! We\'re selling 500 tickets at $20 each, and every ticket sold supports the lodge.\n\nI\'ve also created a flier that you can easily share if you\'d like. It\'s below, so feel free to pass it along to family, friends, and coworkers.\n\nGrand prize: $2,000\nAdditional prizes: $1,500, $500, and four $250 prizes\nTickets: $20 each (only 500 available)\nDrawing: Thursday, March 4, 2027 at 7:00 PM\nAmerican Legion Post 225, 355 W Broadway, Forest Lake\n\nWant tickets? Just reply to this message and let me know how many you\'d like and how you\'d like to get them: pick them up at the next lodge meeting, have me drop them off, or have them mailed to you.\n\nNeed not be present to win. Must be 18 or older to purchase or win.\n\nFraternally,\nThe Secretary',
+              t: 'Raffle tickets are finally in! We\'re selling 500 tickets at $20 each. $2,000 grand prize, plus $1,500, $500 and four $250 prizes. Drawing Thu, Mar 4, 2027 at 7 PM, American Legion Post 225, Forest Lake. Want tickets? Reply with how many and how you\'d like to get them (pick up at a meeting, drop-off, or mail). I\'ve also made a flier you can easily share, link below.' },
+    news: { n: 'News', s: 'Lodge News', b: 'Hello {first},\n\nHere is the latest from the lodge:\n\n• \n• \n• \n\nFraternally,\nThe Secretary' },
+    dues: { n: 'Dues reminder', s: 'Dues reminder', b: 'Hello {first},\n\nOur records show your lodge dues for this year are still outstanding. You can pay at the next meeting or contact the Treasurer.\n\nIf you have already paid, thank you, and please reply so we can update our records.\n\nFraternally,\nThe Secretary' },
+    reminder: { n: 'RSVP reminder', s: 'Reminder: please RSVP', b: 'Hello {first},\n\nWe haven\'t heard from you yet. Please take a second to RSVP using the buttons below.\n\nThank you!' },
+    update: { n: 'Update your info', s: 'Please confirm your contact information', profile: true,
+              b: 'Hello {first},\n\nWe\'re updating our member records. Please tap the "Update my info" button below to confirm your email and cell number, and to choose whether you\'d like to receive lodge text messages.\n\nIt only takes a minute. Thank you!\n\nFraternally,\nThe Secretary' },
+    cancelled: { n: 'Cancelled', s: 'CANCELLED: ', noRsvp: true, b: 'Hello {first},\n\nPlease note that the event below has been cancelled. [Reason, or the new date if it has been rescheduled.]\n\nWe apologize for any inconvenience.\n\nFraternally,\nThe Secretary' },
+    urgent: { n: 'Urgent notice', s: 'URGENT: ', b: 'Brothers and Sisters,\n\n[What has happened, and what members need to do.]\n\n[Who to contact with questions.]\n\nFraternally,\nThe Secretary' },
+    funeral: { n: 'Funeral / memorial', s: 'In Memoriam: ', noRsvp: true, b: 'Brothers and Sisters,\n\nIt is with deep sadness that we share the passing of [Name], [title / years of service].\n\nServices:\n[Visitation: day, time, place]\n[Funeral: day, time, place]\n[Dress: Class A uniform, etc.]\n\nPlease keep the family in your thoughts and prayers.\n\nFraternally,\nThe Secretary' },
+  };
+  const DRAFT_DEFAULT = () => ({ email: true, text: false, aud: 'all', statuses: ['Active'], group: '', year: '', ev: '', member: '', testPhone: '',
+                                 event: '', rsvp: true, profile: false, flier: '', subject: '', body: '', textBody: '' });
+  let DRAFT = null, lastResult = null;
+  function sendTo(preset) { DRAFT = Object.assign(DRAFT_DEFAULT(), preset || {}); lastResult = null; closeSheet(); go('send'); }
+
+  function renderSend() {
+    if (!DRAFT) DRAFT = DRAFT_DEFAULT();
+    const d = DRAFT;
+    const evOpts = D.events.map(e => ({ value: e.id, label: e.label }));
+    let h = '<h2>Send a message</h2>';
+    if (lastResult) h += lastResult;
+    h += '<div class="card">' +
+      '<label class="f" style="margin-top:0">Send by</label><div class="seg" id="sChan">' +
+      '<button data-c="email" class="' + (d.email && !d.text ? 'on' : '') + '">Email</button>' +
+      '<button data-c="both" class="' + (d.email && d.text ? 'on' : '') + '"' + (D.smsProvider === 'none' ? ' disabled' : '') + '>Email + text</button>' +
+      '<button data-c="text" class="' + (!d.email && d.text ? 'on' : '') + '"' + (D.smsProvider === 'none' ? ' disabled' : '') + '>Text only</button></div>' +
+      (D.smsProvider === 'none' ? '<div class="hint" style="margin-top:4px">Texting isn\'t set up (FOP Tools &gt; Settings in the spreadsheet).</div>' : '') +
+      (D.smsProvider === 'iphone' && D.texts.waiting ? '<div class="box">' + D.texts.waiting + ' older texts are still waiting in the iPhone queue. The Shortcut sends everything waiting.</div>' : '') +
+
+      '<label class="f">Send to</label><select id="sAud">' + opts([
+        { value: 'all', label: 'All current members' }, { value: 'status', label: 'Members with a certain status…' },
+        { value: 'group', label: 'A group…' }, { value: 'dues_unpaid', label: 'Members who still owe dues…' },
+        { value: 'event_noreply', label: 'Haven\'t RSVP\'d to an event…' }, { value: 'event_yes', label: 'Said Yes/Maybe to an event…' },
+        { value: 'member', label: 'One member…' }, { value: 'me', label: 'Just me (test send)' }], null, d.aud) + '</select>' +
+      '<div id="sAudMore"></div><div id="sCount" class="box muted">Counting…</div>' +
+
+      '<label class="f">Start from a template <span class="hint">(optional)</span></label><div class="chips">' +
+      Object.keys(TEMPLATES).map(k => '<span class="chip" data-t="' + k + '">' + esc(TEMPLATES[k].n) + '</span>').join('') + '</div>' +
+
+      '<label class="f">Attach an event <span class="hint">(adds date, place and RSVP buttons)</span></label>' +
+      '<select id="sEvent">' + opts(evOpts, 'No event', d.event) + '</select>' +
+      '<div class="checks"><label><input type="checkbox" id="sRsvp"' + (d.rsvp ? ' checked' : '') + (D.rsvpReady ? '' : ' disabled') + '> Include RSVP links</label>' +
+      '<label><input type="checkbox" id="sProfile"' + (d.profile ? ' checked' : '') + (D.rsvpReady ? '' : ' disabled') + '> Include an "Update my info" button</label></div>' +
+
+      '<label class="f">Attach a flier <span class="hint">(picture or PDF)</span></label><div class="two"><select id="sFlier">' +
+      opts(D.fliers.map(f => ({ value: f.code, label: f.label })), 'No flier', d.flier) + '</select>' +
+      '<button class="btn sm" id="sUpload" style="flex:none">Upload…</button></div><input type="file" id="sFile" class="hidden" accept="image/*,application/pdf">' +
+      '<div id="sFlierBox" class="box hidden"><img id="sFlierImg" alt="" style="display:none;max-width:100%;max-height:220px;margin:0 auto 6px"><div id="sFlierInfo" class="hint"></div></div>' +
+
+      '<label class="f">Subject</label><input type="text" id="sSubject" maxlength="150" value="' + esc(d.subject) + '">' +
+      '<label class="f">Message <span class="hint">{first} = each member\'s first name</span></label><textarea id="sBody" rows="9">' + esc(d.body) + '</textarea>' +
+      '<div id="sTextWrap" class="' + (d.text ? '' : 'hidden') + '"><label class="f">Shorter text version <span class="hint">(optional)</span></label>' +
+      '<textarea id="sTextBody" rows="3">' + esc(d.textBody) + '</textarea><div class="hint" id="sSeg" style="margin-top:8px"></div><div class="preview" id="sPreview"></div></div>' +
+      '<div class="btns"><button class="btn primary wide" id="sSend">Send</button></div><div id="sMsg" class="note hidden"></div>' +
+      '<div class="btns"><button class="btn sm" id="sClear">Clear the form</button></div></div>';
+    $('view').innerHTML = h;
+
+    $('sChan').querySelectorAll('button').forEach(b => b.onclick = () => {
+      d.email = b.dataset.c !== 'text'; d.text = b.dataset.c !== 'email';
+      $('sChan').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      $('sTextWrap').classList.toggle('hidden', !d.text); preview(); count();
+    });
+    $('sAud').onchange = () => { d.aud = $('sAud').value; audMore(); count(); };
+    document.querySelectorAll('[data-t]').forEach(c => c.onclick = () => applyTemplate(c.dataset.t));
+    $('sEvent').onchange = () => { d.event = $('sEvent').value; preview(); };
+    $('sRsvp').onchange = () => { d.rsvp = $('sRsvp').checked; preview(); };
+    $('sProfile').onchange = () => { d.profile = $('sProfile').checked; };
+    $('sFlier').onchange = () => { d.flier = $('sFlier').value; flierPreview(); preview(); };
+    $('sUpload').onclick = () => $('sFile').click();
+    $('sFile').onchange = uploadFlier;
+    ['sSubject', 'sBody', 'sTextBody'].forEach(id => $(id).oninput = () => {
+      d.subject = $('sSubject').value; d.body = $('sBody').value; d.textBody = $('sTextBody').value; preview();
+    });
+    $('sSend').onclick = doSend;
+    $('sClear').onclick = () => { if (confirm('Clear the subject, message and choices?')) { DRAFT = DRAFT_DEFAULT(); lastResult = null; renderSend(); } };
+    audMore(); count(); preview(); if (d.flier) flierPreview();
+  }
+
+  function audMore() {
+    const d = DRAFT, el = $('sAudMore');
+    const t = d.aud;
+    let h = '';
+    if (t === 'status') h = '<div class="checks">' + D.statuses.map(s => '<label><input type="checkbox" value="' + esc(s) + '"' +
+      (d.statuses.indexOf(s) !== -1 ? ' checked' : '') + '> ' + esc(s) + '</label>').join('') + '</div>';
+    if (t === 'group') h = '<select id="sGroup" style="margin-top:8px">' + opts(D.groups.map(g => ({ value: g, label: g })), D.groups.length ? 'Choose a group' : 'No groups yet', d.group) + '</select>';
+    if (t === 'dues_unpaid') h = '<select id="sYear" style="margin-top:8px">' + opts(D.dues.years.map(y => ({ value: y, label: y })), 'Choose a year', d.year || D.dues.year) + '</select>' +
+      '<div class="hint" style="margin-top:6px">Each member\'s balance' + (D.payReady ? ' and how to pay are' : ' is') + ' added automatically.</div>';
+    if (t === 'event_noreply' || t === 'event_yes') h = '<select id="sEv" style="margin-top:8px">' + opts(D.events.map(e => ({ value: e.id, label: e.label })), 'Choose an event', d.ev) + '</select>';
+    if (t === 'member') h = '<div id="sMember" style="margin-top:8px"></div>';
+    if (t === 'me') h = '<input type="tel" id="sTestPhone" style="margin-top:8px" placeholder="Your cell number for a test text (optional)" value="' + esc(d.testPhone) + '">' +
+      '<div class="hint" style="margin-top:6px">The test email goes to ' + esc(D.me) + '.</div>';
+    el.innerHTML = h;
+    if (t === 'dues_unpaid' && !d.year) d.year = D.dues.year;
+    el.querySelectorAll('input[type=checkbox]').forEach(i => i.onchange = () => {
+      d.statuses = [...el.querySelectorAll('input:checked')].map(x => x.value); count(); });
+    if ($('sGroup')) $('sGroup').onchange = () => { d.group = $('sGroup').value; count(); };
+    if ($('sYear')) $('sYear').onchange = () => { d.year = $('sYear').value; count(); };
+    if ($('sEv')) $('sEv').onchange = () => { d.ev = $('sEv').value; if (d.ev && !d.event) { d.event = d.ev; $('sEvent').value = d.ev; preview(); } count(); };
+    if ($('sTestPhone')) $('sTestPhone').oninput = () => { d.testPhone = $('sTestPhone').value; count(); };
+    if ($('sMember')) memberPicker($('sMember'), { selected: d.member, onPick: m => { d.member = m ? m.id : ''; count(); } });
+  }
+  function audience() {
+    const d = DRAFT, a = { type: d.aud };
+    if (d.aud === 'status') a.values = d.statuses;
+    if (d.aud === 'group') a.value = d.group;
+    if (d.aud === 'dues_unpaid') a.value = d.year;
+    if (d.aud === 'event_noreply' || d.aud === 'event_yes') a.value = d.ev;
+    if (d.aud === 'member') a.value = d.member;
+    if (d.aud === 'me') a.phone = d.testPhone;
+    return a;
+  }
+  let countTimer, countSeq = 0;
+  function count() {
+    clearTimeout(countTimer);
+    countTimer = setTimeout(() => {
+      const a = audience(), el = $('sCount');
+      if (!el) return;
+      if (['member', 'dues_unpaid', 'event_noreply', 'event_yes', 'group'].indexOf(a.type) !== -1 && !a.value) { el.textContent = 'Pick an option above.'; return; }
+      el.textContent = 'Counting…';
+      const seq = ++countSeq;
+      api('audience', { audience: a }).then(r => {
+        if (seq !== countSeq || !$('sCount')) return;
+        let s = r.total + (r.total === 1 ? ' person' : ' people') + ': ' + r.email + ' by email, ' + r.text + ' by text';
+        if (r.unreachable.length) s += '\nNo email or text on file: ' + r.unreachable.join(', ');
+        if (DRAFT.email && r.email > D.emailQuota) s += '\nOnly ' + D.emailQuota + ' more emails can go out today.';
+        $('sCount').textContent = s; $('sCount').dataset.summary = s.split('\n')[0];
+      }).catch(e => { if ($('sCount')) $('sCount').textContent = e.message; });
+    }, 250);
+  }
+  function applyTemplate(k) {
+    const t = TEMPLATES[k], d = DRAFT;
+    if ((d.subject || d.body || d.textBody) && !confirm('Replace the current subject and message?')) return;
+    d.subject = t.s; d.body = t.b; d.textBody = t.t || '';
+    if (t.profile && D.rsvpReady) d.profile = true;
+    if (t.noRsvp) d.rsvp = false;
+    if (k === 'dues') { d.aud = 'dues_unpaid'; d.year = D.dues.year; }
+    if (t.flier && !d.flier) { const f = D.fliers.find(x => /raffle/i.test(x.label)); if (f) d.flier = f.code; }
+    renderSend();
+    if (t.flier && !d.flier) { $('sFlierBox').classList.remove('hidden'); $('sFlierInfo').textContent = 'Now add your flier: tap Upload.'; }
+  }
+  function preview() {
+    const d = DRAFT;
+    if (!d.text || !$('sPreview')) return;
+    const ev = eventById(d.event);
+    const parts = [D.lodgeName + ': ' + (d.subject || (ev ? ev.title : ''))];
+    const body = (d.textBody || d.body).replace(/\{first\}/gi, 'John').replace(/\{last\}/gi, 'Smith').trim();
+    if (body) parts.push(body);
+    if (ev) parts.push(ev.title + ', ' + [ev.date, ev.time].filter(Boolean).join(' at ') + (ev.location ? ' - ' + ev.location : ''));
+    if (ev && d.rsvp && D.rsvpReady) parts.push('RSVP: ' + D.sampleRsvpLink);
+    if (d.flier && D.linkRoot) parts.push('Flier: ' + D.linkRoot + '?f=' + d.flier);
+    parts.push('Reply STOP to opt out.');
+    const txt = parts.join('\n');
+    $('sPreview').textContent = txt;
+    const segs = txt.length <= 160 ? 1 : Math.ceil(txt.length / 153);
+    $('sSeg').textContent = 'Text preview: about ' + txt.length + ' characters (' + segs + ' text' + (segs === 1 ? '' : 's') + ' per member)';
+  }
+  function flierPreview() {
+    const code = DRAFT.flier, box = $('sFlierBox');
+    if (!box) return;
+    if (!code) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden'); $('sFlierImg').style.display = 'none'; $('sFlierInfo').textContent = 'Loading preview…';
+    api('flierPreview', { code: code }).then(r => {
+      if (DRAFT.flier !== code || !$('sFlierImg')) return;
+      if (r.img) { $('sFlierImg').src = r.img; $('sFlierImg').style.display = 'block'; }
+      $('sFlierInfo').textContent = (r.pdf ? 'Attached to each email as a PDF.' : 'Shown in each email and attached.') + ' Texts get a link to it.';
+    }).catch(e => { if ($('sFlierInfo')) $('sFlierInfo').textContent = e.message; });
+  }
+  function readAsDataUrl(blob) {
+    return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(new Error('Couldn\'t read that file.')); r.readAsDataURL(blob); });
+  }
+  function prepareFlier(file) {
+    return readAsDataUrl(file).then(url => {
+      const out = { name: file.name, type: file.type, data: url.split(',')[1], preview: /^image\//.test(file.type) ? url : '' };
+      if (!/^image\/(png|jpeg|webp|heic|heif)$/.test(file.type) || (file.size <= 2 * 1048576 && !/heic|heif/.test(file.type))) return out;
+      return new Promise(ok => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          const small = c.toDataURL('image/jpeg', 0.9);
+          ok({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: small.split(',')[1], preview: small });
+        };
+        img.onerror = () => ok(out);
+        img.src = url;
+      });
+    });
+  }
+  function uploadFlier() {
+    const file = $('sFile').files[0]; $('sFile').value = '';
+    if (!file) return;
+    const btn = $('sUpload'); working(btn, true, ''); $('sSend').disabled = true;
+    $('sFlierBox').classList.remove('hidden'); $('sFlierInfo').textContent = 'Uploading ' + file.name + '…';
+    prepareFlier(file).then(f => api('uploadFlier', { file: { name: f.name, mimeType: f.type, data: f.data } }).then(r => {
+      D.fliers = r.fliers; DRAFT.flier = r.code; renderSend(); toast('Flier added.');
+    })).catch(e => { working(btn, false); $('sSend').disabled = false; $('sFlierInfo').textContent = e.message; });
+  }
+  function doSend() {
+    const d = DRAFT, a = audience();
+    if (!d.email && !d.text) return note($('sMsg'), 'err', 'Choose email, text, or both.');
+    const typed = [d.subject, d.body, d.text ? d.textBody : ''].join('\n');
+    const br = typed.match(/\[[^\]\n]{3,}\]/);
+    if (br && !confirm('Your message still has a part to fill in: ' + br[0] + '\n\nSend anyway?')) return;
+    const how = [d.email ? 'email' : '', d.text ? 'text' : ''].filter(Boolean).join(' and ');
+    if (!confirm('Send this by ' + how + '?\n\n' + ($('sCount').dataset.summary || $('sCount').textContent))) return;
+    const btn = $('sSend'); working(btn, true, 'Sending… keep this open');
+    const p = { channels: { email: d.email, text: d.text }, audience: a, subject: d.subject, body: d.body, textBody: d.textBody,
+                eventId: d.event, includeRsvp: d.rsvp, includeProfile: d.profile, flier: d.flier };
+    api('send', { p: p }).then(r => {
+      let s = r.emails + ' email' + (r.emails === 1 ? '' : 's') + ' sent.';
+      if (r.texts) s += ' ' + r.texts + ' texts sent.';
+      if (r.optedOut) s += '\n' + r.optedOut + ' member(s) had opted out of texts and were set to Text OK = No.';
+      if (r.problems.length) s += '\n\nProblems:\n' + r.problems.join('\n');
+      const test = a.type === 'me';
+      lastResult = '<div class="card ' + (r.problems.length ? 'warn' : '') + '"><h3>' + (test ? 'Test sent to you: ' : 'Sent: ') + esc(d.subject || '(no subject)') + '</h3><div style="white-space:pre-wrap">' + esc(s) + '</div>' +
+        (r.queued ? '<div style="margin-top:10px"><b>' + r.queued + ' text' + (r.queued === 1 ? ' is' : 's are') + ' waiting for the iPhone.</b></div><div class="btns">' + textsButton(r.queued) + '</div>' : '') +
+        (test ? '<div class="hint" style="margin-top:8px">Your message is still below. When it looks right, change <b>Send to</b> and tap Send.</div>' : '') + '</div>';
+      if (!test) DRAFT = DRAFT_DEFAULT();
+      load(true).then(() => { TAB = 'send'; render(); });
+    }).catch(e => { working(btn, false); note($('sMsg'), 'err', e.message); });
+  }
+
+  /* =====================================================================
+   * RAFFLE
+   * ===================================================================== */
+  let RQ = '';
+  function renderRaffle() {
+    const rf = D.raffle;
+    let h = '<h2>Raffle</h2>';
+    if (rf) h += '<div class="card"><div class="stats">' + stat(rf.out + ' / ' + rf.total, 'tickets handed out') + stat(rf.left, 'tickets left') +
+      stat(money(rf.collected), 'cash collected') + stat(money(rf.owed), 'still owed') + '</div><div class="hint" style="margin-top:8px">Tickets are ' + money(rf.price) + ' each.</div></div>';
+    else h += '<div class="card muted">No raffle sales yet. Recording the first one creates the Raffle Log tab.</div>';
+    h += '<div class="grid" style="grid-template-columns:repeat(3,1fr)">' + act('raffle', 'Give tickets', 'rGive') + act('dues', 'Record payment', 'rPay') +
+      act('raffle', 'Tickets returned', 'rReturn') + '</div>';
+    if (rf && rf.people.length) {
+      h += '<div class="card"><input type="search" id="rSearch" placeholder="Search names" value="' + esc(RQ) + '"><div id="rList"></div></div>';
+    }
+    $('view').innerHTML = h;
+    $('rGive').onclick = () => raffleForm('give');
+    $('rPay').onclick = () => raffleForm('pay');
+    $('rReturn').onclick = () => raffleForm('return');
+    if ($('rSearch')) { $('rSearch').oninput = () => { RQ = $('rSearch').value; drawRaffleList(); }; drawRaffleList(); }
+  }
+  function drawRaffleList() {
+    const q = RQ.trim().toLowerCase();
+    const list = D.raffle.people.filter(p => !q || p.name.toLowerCase().indexOf(q) !== -1);
+    $('rList').innerHTML = list.map(p => '<div class="row" data-k="' + esc(p.key) + '"><div class="main"><div class="name">' + esc(p.name) +
+      (p.owes > 0 ? ' <span class="pill bad">owes ' + money(p.owes) + '</span>' : p.out > 0 ? ' <span class="pill ok">paid up</span>' : '') +
+      '</div><div class="sub">' + esc(p.out + ' tickets · paid ' + money(p.paid)) + '</div></div><div class="right">&rsaquo;</div></div>').join('') ||
+      '<div class="empty">No one matches.</div>';
+    $('rList').querySelectorAll('[data-k]').forEach(r => r.onclick = () => rafflePerson(r.dataset.k));
+  }
+  function rafflePerson(key) {
+    const p = D.raffle.people.find(x => x.key === key);
+    if (!p) return;
+    openSheet(p.name,
+      '<div class="stats">' + stat(p.out, 'tickets out') + stat(money(p.paid), 'paid') + stat(money(Math.max(p.owes, 0)), 'still owes') +
+      (p.phone ? stat(p.phone, 'phone') : '') + '</div>' +
+      '<div class="btns"><button class="btn primary" id="pGive">Give more</button><button class="btn green" id="pPay">Record payment</button><button class="btn" id="pRet">Returned</button></div>' +
+      (p.phone ? '<div class="btns"><a class="btn sm" href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Call</a><a class="btn sm" href="sms:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Text</a></div>' : '') +
+      '<h3 style="margin-top:16px">History</h3>' + p.entries.slice().reverse().map(e => '<div class="row" style="cursor:default"><div class="main"><div class="name">' +
+        esc(e.action) + (e.tickets ? ' ' + Math.abs(e.tickets) + ' tickets' : '') + (e.cash ? ' · ' + money2(e.cash) : '') + '</div><div class="sub">' +
+        esc([e.when, e.nums ? '#' + e.nums : '', e.note, e.by ? 'by ' + e.by : ''].filter(Boolean).join(' · ')) + '</div></div></div>').join(''));
+    const who = { memberId: p.memberId, name: p.name, phone: p.phone, owes: p.owes };
+    $('pGive').onclick = () => raffleForm('give', who);
+    $('pPay').onclick = () => raffleForm('pay', who);
+    $('pRet').onclick = () => raffleForm('return', who);
+  }
+  function raffleForm(action, who) {
+    who = who || {};
+    const titles = { give: 'Give raffle tickets', pay: 'Record a raffle payment', return: 'Tickets returned' };
+    const price = D.raffle ? D.raffle.price : 20;
+    let h = '<div class="seg" id="fAct"><button data-a="give">Give tickets</button><button data-a="pay">Payment</button><button data-a="return">Returned</button></div>' +
+      '<label class="f">Who</label><div id="fWho"></div><div id="fOtherPhone" class="hidden"><label class="f">Their phone <span class="hint">(optional)</span></label><input type="tel" id="fPhone"></div>' +
+      '<div id="fTicketsWrap"><label class="f">How many tickets</label><div class="two"><input type="number" id="fTickets" inputmode="numeric" min="1" max="500">' +
+      '<div class="chips" id="fQuick" style="flex:none;align-self:center">' + [5, 10, 20].map(n => '<span class="chip" data-n="' + n + '">' + n + '</span>').join('') + '</div></div></div>' +
+      '<div id="fNumsWrap"><label class="f">Ticket numbers <span class="hint">(e.g. 101-120)</span></label><input type="text" id="fNums" autocomplete="off"></div>' +
+      '<div id="fCashWrap"><label class="f" id="fCashLabel">Cash paid now <span class="hint">(optional)</span></label><input type="text" id="fCash" inputmode="decimal" placeholder="$0">' +
+      '<div class="hint" id="fCashHint" style="margin-top:4px"></div></div>' +
+      '<label class="f">Note <span class="hint">(optional)</span></label><input type="text" id="fNote" maxlength="200" placeholder="e.g. mailed, check #1234">' +
+      '<div class="btns"><button class="btn primary wide" id="fSave">Save</button></div><div id="fMsg" class="note hidden"></div>';
+    openSheet(titles[action], h);
+    let other = '', picked = null;
+    const picker = memberPicker($('fWho'), { allowOther: true, selected: who.memberId || '',
+      onPick: (m, name, chosen) => { picked = m; other = m || !chosen ? '' : (name || ''); $('fOtherPhone').classList.toggle('hidden', !!m || !chosen); hint(); } });
+    picked = picker.get();
+    if (!who.memberId && who.name) {
+      const inp = $('fWho').querySelector('input'); inp.value = who.name; other = who.name;
+      if (who.phone) { $('fPhone').value = who.phone; $('fOtherPhone').classList.remove('hidden'); }
+    }
+    function personOwes() {
+      const key = picked ? picked.id : other.toLowerCase();
+      const p = D.raffle && D.raffle.people.find(x => x.key === key);
+      return p ? p : null;
+    }
+    function hint() {
+      const p = personOwes(), t = Number($('fTickets').value) || 0;
+      let s = '';
+      if (action === 'give' && t) s = t + ' tickets = ' + money(t * price) + '.';
+      if (p) s += (s ? ' ' : '') + 'Before this: ' + p.out + ' tickets out, owes ' + money(Math.max(p.owes, 0)) + '.';
+      $('fCashHint').textContent = s;
+      if (action === 'pay' && p && p.owes > 0 && !$('fCash').value) $('fCash').value = String(p.owes);
+    }
+    function setAction(a) {
+      action = a; $('shTitle').textContent = titles[a];
+      $('fAct').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === a));
+      $('fTicketsWrap').classList.toggle('hidden', a === 'pay');
+      $('fNumsWrap').classList.toggle('hidden', a === 'pay');
+      $('fCashWrap').classList.toggle('hidden', a === 'return');
+      $('fCashLabel').innerHTML = a === 'pay' ? 'Amount paid' : 'Cash paid now <span class="hint">(optional)</span>';
+      hint();
+    }
+    $('fAct').querySelectorAll('button').forEach(b => b.onclick = () => setAction(b.dataset.a));
+    $('fQuick').querySelectorAll('[data-n]').forEach(c => c.onclick = () => { $('fTickets').value = c.dataset.n; hint(); });
+    $('fTickets').oninput = hint;
+    setAction(action);
+    if (action === 'pay' && who.owes > 0) $('fCash').value = String(who.owes);
+    $('fSave').onclick = () => {
+      const pp = picked || picker.get();
+      const p = { action: action, memberId: pp ? pp.id : '', name: pp ? '' : other, phone: pp ? '' : $('fPhone').value,
+                  tickets: action === 'pay' ? '' : $('fTickets').value, nums: action === 'give' ? $('fNums').value : '',
+                  cash: action === 'return' ? '' : $('fCash').value, note: $('fNote').value };
+      if (!pp && !other) return note($('fMsg'), 'err', 'Pick a member from the list, or type a name and tap "Use this name".');
+      const btn = $('fSave'); working(btn, true, 'Saving…');
+      api('raffle', { p: p }).then(r => {
+        D.raffle = r.raffle;
+        toast(r.name + ': ' + r.out + ' tickets, ' + (r.owes > 0 ? 'owes ' + money(r.owes) : 'paid up'));
+        closeSheet(); render(); load(true);
+      }).catch(e => { working(btn, false); note($('fMsg'), 'err', e.message); });
+    };
+  }
+
+  /* =====================================================================
+   * MEMBERS
+   * ===================================================================== */
+  let MQ = '', MFILTER = 'all';
+  function renderMembers() {
+    const h = '<h2>Members <span class="hint">(' + D.members.length + ')</span></h2>' +
+      '<div class="card"><input type="search" id="mSearch" placeholder="Search name, email, phone or group" value="' + esc(MQ) + '">' +
+      '<div class="chips" style="margin-top:10px" id="mFilters">' + [['all', 'All'], ['owes', 'Owe dues'], ['notext', 'No texts'], ['unreach', 'Can\'t reach'],
+        ['inactive', 'Inactive']].map(f => '<span class="chip' + (MFILTER === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</span>').join('') + '</div>' +
+      '<div id="mList" style="margin-top:6px"></div></div>' +
+      '<div class="btns"><button class="btn primary wide" id="mAdd">' + svg('plus', ' style="width:18px;height:18px"') + ' Add a member</button></div>';
+    $('view').innerHTML = h;
+    $('mSearch').oninput = () => { MQ = $('mSearch').value; drawMembers(); };
+    $('mFilters').querySelectorAll('[data-f]').forEach(c => c.onclick = () => { MFILTER = c.dataset.f; renderMembers(); });
+    $('mAdd').onclick = () => memberForm(null);
+    drawMembers();
+  }
+  function owesDues(m) { const d = D.dues.byMember[m.id]; return d && d.balance > 0 ? d.balance : 0; }
+  function drawMembers() {
+    const q = MQ.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+    const list = D.members.filter(m => {
+      if (MFILTER === 'owes' && !owesDues(m)) return false;
+      if (MFILTER === 'notext' && (m.textOk || m.status === 'Inactive')) return false;
+      if (MFILTER === 'unreach' && (m.status === 'Inactive' || (m.email && m.emailOk) || (m.phone && m.textOk))) return false;
+      if (MFILTER === 'inactive' && m.status !== 'Inactive') return false;
+      if (!q) return true;
+      return (fullName(m) + ' ' + m.email + ' ' + m.groups + ' ' + m.id).toLowerCase().indexOf(q) !== -1 ||
+        (qd.length >= 3 && m.phone.replace(/\D/g, '').indexOf(qd) !== -1);
+    });
+    $('mList').innerHTML = list.map(m => {
+      const o = owesDues(m);
+      return '<div class="row" data-id="' + esc(m.id) + '"><div class="main"><div class="name">' + esc(m.last + ', ' + m.first) +
+        (m.status !== 'Active' ? ' <span class="pill">' + esc(m.status) + '</span>' : '') + (o ? ' <span class="pill bad">owes ' + money(o) + '</span>' : '') +
+        '</div><div class="sub">' + esc([m.phone, m.email].filter(Boolean).join(' · ') || 'No contact info') + '</div></div>' +
+        '<div class="right small">' + (m.textOk ? '<span class="pill ok">Text</span>' : '') + (m.email && m.emailOk ? '<span class="pill ok">Email</span>' : '') + '</div></div>';
+    }).join('') || '<div class="empty">No members match.</div>';
+    $('mList').querySelectorAll('[data-id]').forEach(r => r.onclick = () => memberDetail(r.dataset.id));
+  }
+  function memberDetail(id) {
+    const m = memberById(id);
+    if (!m) return;
+    const d = D.dues.byMember[m.id];
+    const rp = D.raffle && D.raffle.people.find(x => x.key === m.id);
+    const tel = m.phone.replace(/[^\d+]/g, '');
+    let h = '<div class="btns" style="margin-top:4px">' +
+      (tel ? '<a class="btn" href="tel:' + esc(tel) + '">Call</a><a class="btn" href="sms:' + esc(tel) + '">Text</a>' : '') +
+      (m.email ? '<a class="btn" href="mailto:' + esc(m.email) + '">Email</a>' : '') + '</div>' +
+      '<div class="kv" style="margin-top:14px"><div class="k">Member ID</div><div class="v">' + esc(m.id) + '</div>' +
+      '<div class="k">Status</div><div class="v">' + esc(m.status) + '</div>' +
+      '<div class="k">Phone</div><div class="v">' + esc(m.phone || '—') + '</div>' +
+      '<div class="k">Email</div><div class="v">' + esc(m.email || '—') + '</div>' +
+      '<div class="k">Lodge emails</div><div class="v">' + (m.emailOk ? 'Yes' : 'No') + '</div>' +
+      '<div class="k">Lodge texts</div><div class="v">' + (m.textOk ? 'Yes' : 'No') + (m.consent ? '<div class="hint">' + esc(m.consent) + '</div>' : '') + '</div>' +
+      (m.groups ? '<div class="k">Groups</div><div class="v">' + esc(m.groups) + '</div>' : '') +
+      (m.notes ? '<div class="k">Notes</div><div class="v">' + esc(m.notes) + '</div>' : '') +
+      (m.updated ? '<div class="k">Info updated</div><div class="v">' + esc(m.updated) + '</div>' : '') + '</div>';
+    if (D.dues.year) h += '<div class="card" style="margin-top:14px"><h3>Dues ' + esc(D.dues.year) + '</h3>' +
+      (d ? (d.balance > 0 ? '<b style="color:var(--bad)">Owes ' + money2(d.balance) + '</b> (paid ' + money2(d.paid) + ' of ' + money2(d.due) + ')' : '<b style="color:var(--ok)">Paid in full</b> (' + money2(d.paid) + ')')
+         : '<span class="muted">No ' + esc(D.dues.year) + ' dues row.</span>') +
+      '<div class="btns"><button class="btn sm" id="dRec">Record a dues payment</button></div></div>';
+    h += '<div class="card"><h3>Raffle</h3>' + (rp ? esc(rp.out + ' tickets, paid ' + money(rp.paid)) + (rp.owes > 0 ? ', <b style="color:var(--bad)">owes ' + money(rp.owes) + '</b>' : '') : '<span class="muted">No tickets yet.</span>') +
+      '<div class="btns"><button class="btn sm" id="dGive">Give tickets</button>' + (rp ? '<button class="btn sm" id="dRPay">Raffle payment</button>' : '') + '</div></div>';
+    h += '<div class="btns"><button class="btn primary" id="dMsg">Send a message</button><button class="btn" id="dEdit">Edit</button></div>';
+    openSheet(fullName(m), h);
+    const who = { memberId: m.id, owes: rp ? rp.owes : 0 };
+    $('dGive').onclick = () => raffleForm('give', who);
+    if ($('dRPay')) $('dRPay').onclick = () => raffleForm('pay', who);
+    if ($('dRec')) $('dRec').onclick = () => duesForm(m.id);
+    $('dMsg').onclick = () => sendTo({ aud: 'member', member: m.id, text: m.textOk && D.smsProvider !== 'none', email: !!(m.email && m.emailOk) || !m.textOk });
+    $('dEdit').onclick = () => memberForm(m.id);
+  }
+  function memberForm(id) {
+    const m = id ? memberById(id) : { first: '', last: '', email: '', phone: '', status: 'Active', groups: '', notes: '', emailOk: true, textOk: false };
+    const h = '<div class="two"><div><label class="f">First name</label><input type="text" id="eFirst" value="' + esc(m.first) + '"></div>' +
+      '<div><label class="f">Last name</label><input type="text" id="eLast" value="' + esc(m.last) + '"></div></div>' +
+      '<label class="f">Cell phone</label><input type="tel" id="ePhone" value="' + esc(m.phone) + '">' +
+      '<label class="f">Email</label><input type="email" id="eEmail" value="' + esc(m.email) + '" autocapitalize="off">' +
+      '<label class="f">Status</label><select id="eStatus">' + opts(D.allStatuses.map(s => ({ value: s, label: s })), null, m.status) + '</select>' +
+      '<label class="f">Groups <span class="hint">(comma separated, e.g. Board, Picnic Committee)</span></label><input type="text" id="eGroups" value="' + esc(m.groups) + '">' +
+      '<label class="f">Notes</label><textarea id="eNotes" rows="2">' + esc(m.notes) + '</textarea>' +
+      '<div class="checks" style="margin-top:12px"><label><input type="checkbox" id="eEmailOk"' + (m.emailOk ? ' checked' : '') + '> Send lodge emails</label>' +
+      '<label><input type="checkbox" id="eTextOk"' + (m.textOk ? ' checked' : '') + '> Send lodge texts <span class="hint">(only if they agreed)</span></label></div>' +
+      '<div id="eConsentWrap" class="hidden"><label class="f">How did they agree to texts?</label><input type="text" id="eConsent" placeholder="e.g. verbal at Dec meeting"></div>' +
+      '<div class="btns"><button class="btn primary wide" id="eSave">' + (id ? 'Save changes' : 'Add member') + '</button></div><div id="eMsg" class="note hidden"></div>';
+    openSheet(id ? 'Edit ' + fullName(m) : 'Add a member', h);
+    const consentToggle = () => $('eConsentWrap').classList.toggle('hidden', !($('eTextOk').checked && !m.textOk));
+    $('eTextOk').onchange = consentToggle; consentToggle();
+    $('eSave').onclick = () => {
+      const p = { id: id || '', first: $('eFirst').value, last: $('eLast').value, phone: $('ePhone').value, email: $('eEmail').value,
+                  status: $('eStatus').value, groups: $('eGroups').value, notes: $('eNotes').value, emailOk: $('eEmailOk').checked,
+                  textOk: $('eTextOk').checked, consentNote: $('eConsent').value };
+      const btn = $('eSave'); working(btn, true, 'Saving…');
+      api('member', { p: p }).then(r => {
+        toast(r.added ? 'Added ' + p.first + ' ' + p.last + ' (' + r.id + ').' : r.changed ? 'Saved.' : 'Nothing changed.');
+        closeSheet(); load(true).then(() => memberDetail(r.id));
+      }).catch(e => { working(btn, false); note($('eMsg'), 'err', e.message); });
+    };
+  }
+
+  /* ---------- dues payment ---------- */
+  function duesForm(memberId) {
+    if (!D.dues.years.length) { toast('No dues years yet. Start one from the spreadsheet (FOP Tools > Start a new dues year).', true); return; }
+    const today = new Date(); const ymd = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    const h = '<label class="f" style="margin-top:4px">Member</label><div id="pWho"></div>' +
+      '<div class="two"><div><label class="f">Dues year</label><select id="pYear">' + opts(D.dues.years.map(y => ({ value: y, label: y })), null, D.dues.year) + '</select></div>' +
+      '<div><label class="f">Amount</label><input type="text" id="pAmt" inputmode="decimal" placeholder="$0"></div></div><div class="hint" id="pHint" style="margin-top:4px"></div>' +
+      '<div class="two"><div><label class="f">Paid by</label><select id="pMethod">' + opts(['Cash', 'Check', 'Venmo', 'PayPal', 'Card', 'Other'].map(x => ({ value: x, label: x })), null, 'Cash') + '</select></div>' +
+      '<div><label class="f">Date</label><input type="date" id="pDate" value="' + ymd + '"></div></div>' +
+      '<label class="f">Notes <span class="hint">(optional, e.g. check #)</span></label><input type="text" id="pNotes">' +
+      '<div class="btns"><button class="btn green wide" id="pSave">Record payment</button></div><div id="pMsg" class="note hidden"></div>';
+    openSheet('Record a dues payment', h);
+    let picked = null;
+    const hint = () => {
+      const d = picked && $('pYear').value === D.dues.year ? D.dues.byMember[picked.id] : null;
+      $('pHint').textContent = d ? (d.balance > 0 ? 'Owes ' + money2(d.balance) + ' for ' + D.dues.year + '.' : 'Already paid in full for ' + D.dues.year + '.') : '';
+      if (d && d.balance > 0 && !$('pAmt').value) $('pAmt').value = String(d.balance);
+    };
+    const pk = memberPicker($('pWho'), { selected: memberId || '', onPick: m => { picked = m; $('pAmt').value = ''; hint(); } });
+    picked = pk.get(); hint();
+    $('pYear').onchange = hint;
+    $('pSave').onclick = () => {
+      if (!picked) return note($('pMsg'), 'err', 'Pick a member.');
+      const btn = $('pSave'); working(btn, true, 'Saving…');
+      api('dues', { p: { memberId: picked.id, year: $('pYear').value, amount: $('pAmt').value, method: $('pMethod').value, date: $('pDate').value, notes: $('pNotes').value } })
+        .then(r => { toast(r.name + ': ' + (r.balance > 0 ? 'still owes ' + money2(r.balance) : 'paid in full') + '.'); closeSheet(); load(true); })
+        .catch(e => { working(btn, false); note($('pMsg'), 'err', e.message); });
+    };
+  }
+
+  /* =====================================================================
+   * EVENTS
+   * ===================================================================== */
+  function renderEvents() {
+    const up = D.events.filter(e => e.upcoming).reverse(), past = D.events.filter(e => !e.upcoming).slice(0, 8);
+    const row = e => '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today ? ' <span class="pill gold">Today</span>' : '') +
+      '</div><div class="sub">' + esc([e.date, e.time, e.location].filter(Boolean).join(' · ')) + '</div></div><div class="right">' +
+      (e.upcoming ? '<b>' + e.yes + '</b> yes<div class="sub">' + e.maybe + ' maybe · ' + e.noReply + ' no reply</div>' : '<b>' + e.checkedIn + '</b> came<div class="sub">' + e.yes + ' said yes</div>') + '</div></div>';
+    $('view').innerHTML = '<h2>Events</h2><div class="btns" style="margin:0 0 12px"><button class="btn primary wide" id="evNew">' + svg('plus', ' style="width:18px;height:18px"') + ' New event</button></div>' +
+      '<div class="card"><h3>Coming up</h3>' + (up.map(row).join('') || '<div class="muted small">Nothing scheduled.</div>') + '</div>' +
+      (past.length ? '<div class="card"><h3>Past</h3>' + past.map(row).join('') + '</div>' : '');
+    $('evNew').onclick = () => eventForm();
+    document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
+  }
+  function eventForm() {
+    const h = '<label class="f" style="margin-top:4px">What</label><input type="text" id="nTitle" placeholder="e.g. January Lodge Meeting">' +
+      '<div class="two"><div><label class="f">Date</label><input type="date" id="nDate"></div><div><label class="f">Time <span class="hint">(optional)</span></label><input type="time" id="nTime"></div></div>' +
+      '<label class="f">Where</label><input type="text" id="nLoc" placeholder="e.g. American Legion, Forest Lake">' +
+      '<label class="f">Details <span class="hint">(optional)</span></label><textarea id="nDetails" rows="3"></textarea>' +
+      '<label class="f">RSVP by <span class="hint">(optional)</span></label><input type="date" id="nRsvpBy">' +
+      '<div class="btns"><button class="btn primary" id="nSave">Create</button><button class="btn green" id="nSaveSend">Create &amp; announce</button></div><div id="nMsg" class="note hidden"></div>';
+    openSheet('New event', h);
+    const loc = D.events.find(e => e.location); if (loc) $('nLoc').placeholder = loc.location;
+    const save = announce => {
+      const t = $('nTime').value;
+      let time = '';
+      if (t) { const [H, M] = t.split(':').map(Number); time = ((H % 12) || 12) + ':' + String(M).padStart(2, '0') + ' ' + (H < 12 ? 'AM' : 'PM'); }
+      const ev = { title: $('nTitle').value, date: $('nDate').value, time: time, location: $('nLoc').value, details: $('nDetails').value, rsvpBy: $('nRsvpBy').value };
+      const btn = announce ? $('nSaveSend') : $('nSave'); working(btn, true, 'Saving…');
+      api('createEvent', { ev: ev }).then(r => {
+        toast('Event created.');
+        return load(true).then(() => {
+          if (announce) sendTo({ event: r.id, subject: ev.title, body: TEMPLATES.event.b, rsvp: D.rsvpReady });
+          else { closeSheet(); TAB = 'events'; render(); eventDetail(r.id); }
+        });
+      }).catch(e => { working(btn, false); note($('nMsg'), 'err', e.message); });
+    };
+    $('nSave').onclick = () => save(false);
+    $('nSaveSend').onclick = () => save(true);
+  }
+  function eventDetail(id) {
+    const e = eventById(id);
+    openSheet(e ? e.title : 'Event', '<div class="empty"><span class="spin"></span> Loading…</div>');
+    api('event', { id: id }).then(drawEvent).catch(err => { $('shBody').innerHTML = '<div class="note err">' + esc(err.message) + '</div>'; });
+  }
+  function drawEvent(ev) {
+    const names = list => list.map(x => esc(x.name) + (x.guests ? ' <span class="hint">+' + x.guests + '</span>' : '') +
+      (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '')).join('<br>') || '<span class="muted">None</span>';
+    const heads = ev.yes.reduce((n, x) => n + 1 + x.guests, 0);
+    let h = '<div class="muted">' + esc(ev.line) + '</div>' + (ev.details ? '<div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(ev.details) + '</div>' : '') +
+      '<div class="stats" style="margin-top:12px">' + stat(ev.yes.length + (heads > ev.yes.length ? ' (' + heads + ')' : ''), 'yes (with guests)') + stat(ev.maybe.length, 'maybe') +
+      stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
+      '<div class="btns">' + (!ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
+      '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button></div>' +
+      '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
+      '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' +
+      '<details open><summary>Yes (' + ev.yes.length + ')</summary><div class="list-names">' + names(ev.yes) + '</div></details>' +
+      '<details><summary>Maybe (' + ev.maybe.length + ')</summary><div class="list-names">' + names(ev.maybe) + '</div></details>' +
+      '<details><summary>No (' + ev.no.length + ')</summary><div class="list-names">' + names(ev.no) + '</div></details>' +
+      '<details><summary>No reply (' + ev.noReply.length + ')</summary><div class="list-names">' + names(ev.noReply) + '</div></details>' +
+      '<details' + (ev.checkedIn.length ? ' open' : '') + '><summary>Checked in (' + ev.checkedIn.length + ')</summary><div class="list-names">' +
+      (ev.checkedIn.map(x => esc(x.name) + ' <span class="hint">' + esc(x.when + ' · ' + x.method) + '</span>').join('<br>') || '<span class="muted">No one yet</span>') + '</div></details>';
+    $('shTitle').textContent = ev.title; $('shBody').innerHTML = h;
+    if ($('xAnn')) $('xAnn').onclick = () => sendTo({ event: ev.id, subject: ev.title, body: TEMPLATES.event.b, rsvp: D.rsvpReady });
+    if ($('xRem')) $('xRem').onclick = () => sendTo({ aud: 'event_noreply', ev: ev.id, event: ev.id, subject: 'Reminder: ' + ev.title, body: TEMPLATES.reminder.b, rsvp: D.rsvpReady });
+    $('xQr').onclick = () => {
+      const box = $('xQrBox');
+      if (!ev.checkinUrl) { toast('The web app URL isn\'t in Settings yet.', true); return; }
+      box.classList.toggle('hidden'); $('xInBox').classList.add('hidden');
+      if (!box.classList.contains('hidden')) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (!box.classList.contains('hidden') && !$('xQrCode').childNodes.length) {
+        if (window.QRCode) new QRCode($('xQrCode'), { text: ev.checkinUrl, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+        else $('xQrCode').innerHTML = '<a href="' + esc(ev.checkinUrl) + '">' + esc(ev.checkinUrl) + '</a>';
+      }
+    };
+    let pick = null;
+    $('xIn').onclick = () => {
+      $('xInBox').classList.toggle('hidden'); $('xQrBox').classList.add('hidden');
+      if (!$('xInPick').childNodes.length) memberPicker($('xInPick'), { onPick: m => { pick = m; } });
+      if (!$('xInBox').classList.contains('hidden')) { $('xInBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); const q = $('xInPick').querySelector('input'); if (q) q.focus(); }
+    };
+    $('xInSave').onclick = () => {
+      if (!pick) return toast('Pick a member first.', true);
+      const btn = $('xInSave'); working(btn, true, 'Checking in…');
+      api('checkin', { eventId: ev.id, memberId: pick.id }).then(r => {
+        toast(r.already ? r.name + ' was already checked in.' : r.name + ' is checked in.'); drawEvent(r.event); load(true);
+      }).catch(e => { working(btn, false); toast(e.message, true); });
+    };
+  }
+
+  /* ---------- start ---------- */
+  $('hTitle').textContent = LODGE;
+  $('reload').onclick = () => load(false);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - loadedAt > 30000 && $('sheet').classList.contains('hidden')) load(true); });
+  if (BOOT_ERROR || !KEY) { renderTabs(); $('view').innerHTML = '<div class="card note err">' + esc(BOOT_ERROR || 'Missing key.') + '</div>'; }
+  else load(false);
+</script>
+</body>
+</html>
