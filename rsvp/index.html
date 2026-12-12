@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#13294b">
+  <link rel="icon" type="image/png" href="../board/icon-192.png">
+  <link rel="apple-touch-icon" href="../board/icon-180.png">
+  <title>FOP Lodge</title>
+  <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec"; window.FOP_PAGE = "Rsvp";</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --navy:#13294b; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --ok:#1f6f3f; --bad:#9b2c2c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, Helvetica, sans-serif; font-size:16px; color:var(--ink); background:#eef1f6; }
+    header { background:var(--navy); color:#fff; padding:16px; font-size:19px; font-weight:bold; border-bottom:4px solid var(--gold); }
+    main { max-width:520px; margin:0 auto; padding:16px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:14px; }
+    h1 { font-size:21px; margin:0 0 6px; color:var(--navy); }
+    .muted { color:var(--muted); }
+    .choices { display:flex; gap:8px; margin:12px 0; }
+    .choices button { flex:1; padding:14px 6px; font:inherit; font-weight:bold; border-radius:6px; border:2px solid var(--line); background:#fff; cursor:pointer; color:var(--ink); }
+    .choices button.sel[data-r=Yes] { background:var(--ok); border-color:var(--ok); color:#fff; }
+    .choices button.sel[data-r=Maybe] { background:#6b6b6b; border-color:#6b6b6b; color:#fff; }
+    .choices button.sel[data-r=No] { background:var(--bad); border-color:var(--bad); color:#fff; }
+    label { display:block; font-weight:bold; margin:12px 0 4px; }
+    input, textarea { width:100%; padding:10px; font:inherit; border:1px solid var(--line); border-radius:6px; }
+    .submit { width:100%; margin-top:16px; padding:14px; font:inherit; font-weight:bold; background:var(--navy); color:#fff; border:0; border-radius:6px; cursor:pointer; }
+    .submit:disabled { opacity:.5; }
+    .note { padding:12px; border-radius:6px; margin-top:12px; }
+    .note.ok { background:#e8f4ec; color:var(--ok); }
+    .note.err { background:#f9e9e9; color:var(--bad); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <header id="lodge"></header>
+  <main id="app"></main>
+<script>
+  /*
+   * Shared by the member pages (RSVP, Update my info, Check in, Flier).
+   * On Google's page the server fills DATA in and saves go through google.script.run.
+   * The lodge website's copy (github-site/build.js sets window.FOP_API and window.FOP_PAGE) loads and saves
+   * through the web app's doPost instead, so it works in browsers signed in to several Google accounts.
+   */
+  const FOP_API = window.FOP_API || '';
+  const escP_ = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function post_(body) {
+    return fetch(FOP_API, {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ api: 'member' }, body)),
+    }).then(r => r.json().catch(() => { throw new Error('The lodge system didn\'t answer properly. Please try again in a minute.'); }),
+            () => { throw new Error('Couldn\'t reach the lodge. Check your internet connection and try again.'); })
+      .then(r => { if (!r.ok) throw new Error(r.error || 'Something went wrong. Please try again.'); return r.result; });
+  }
+
+  /** Calls one of the page's server functions (submitRsvp, submitProfile, submitCheckin). Returns a promise. */
+  function call(fn, args) {
+    if (!FOP_API) return new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(bad)[fn].apply(null, args));
+    return post_({ action: fn, args: args });
+  }
+
+  /** Starts the page once DATA is here. */
+  function ready(start) {
+    if (!FOP_API) return start();
+    const app = document.getElementById('app');
+    app.innerHTML = '<div class="card muted">Loading…</div>';
+    const q = {};
+    new URLSearchParams(location.search).forEach((v, k) => { q[k] = v; });
+    post_({ action: 'page', q: q }).then(r => {
+      const want = String(r.page || '').toLowerCase();
+      if (want && want !== String(window.FOP_PAGE).toLowerCase()) { location.replace('../' + (want === 'ics' ? '' : want + '/') + location.search); return; }
+      DATA = r.data;
+      document.title = DATA.name ? DATA.lodgeName + ': ' + DATA.name : DATA.lodgeName;
+      start();
+    }).catch(e => {
+      app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + escP_(e.message) + '</p>' +
+        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>.</p></div>';
+    });
+  }
+</script>
+<script>
+  let DATA = null;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let choice = '';
+
+  function render(note) {
+    document.getElementById('lodge').textContent = DATA.lodgeName;
+    const app = document.getElementById('app');
+    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p></div>'; return; }
+    const ev = DATA.event;
+    const cur = DATA.current;
+    choice = choice || DATA.preselect || (cur ? cur.response : '');
+    let h = '<div class="card"><h1>' + esc(ev.title) + '</h1><div>' + esc(ev.line) + '</div>' +
+      (ev.details ? '<p style="white-space:pre-wrap">' + esc(ev.details) + '</p>' : '') +
+      (ev.rsvpBy ? '<p class="muted">Please RSVP by ' + esc(ev.rsvpBy) + '</p>' : '') +
+      (DATA.attending ? '<p class="muted">' + DATA.attending + ' attending so far</p>' : '') +
+      (ev.gcal && !DATA.past ? '<p style="font-size:14px;margin-bottom:0">Add to calendar: <a href="' + esc(ev.gcal) + '" target="_blank">Google</a>' +
+        (DATA.ics ? ' &middot; <a href="' + esc(DATA.ics) + '" target="_blank">Apple / Outlook</a>' : '') + '</p>' : '') + '</div>';
+    if (DATA.past) {
+      h += '<div class="card">This event has already happened.' + (cur ? ' You answered <b>' + esc(cur.response) + '</b>.' : '') + '</div>';
+      app.innerHTML = h; return;
+    }
+    h += '<div class="card"><div style="font-weight:bold">' + esc(DATA.first) + ', will you attend?</div>' +
+      (cur ? '<div class="muted" style="margin-top:4px">Your current answer: <b>' + esc(cur.response) + '</b>. You can change it below.</div>' : '') +
+      '<div class="choices">' + ['Yes', 'Maybe', 'No'].map(r =>
+        '<button type="button" data-r="' + r + '" class="' + (choice === r ? 'sel' : '') + '">' + (r === 'No' ? 'Can\'t make it' : r) + '</button>').join('') + '</div>' +
+      '<div id="guestsWrap" class="' + (choice === 'Yes' ? '' : 'hidden') + '"><label for="guests">Guests coming with you</label>' +
+      '<input id="guests" type="number" min="0" max="10" value="' + (cur ? cur.guests : 0) + '"></div>' +
+      '<label for="comment">Comment <span class="muted" style="font-weight:normal">(optional)</span></label>' +
+      '<textarea id="comment" rows="2" maxlength="300">' + esc(cur ? cur.comment : '') + '</textarea>' +
+      '<button class="submit" id="submit"' + (choice ? '' : ' disabled') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Send my RSVP') + '</button>' +
+      (note ? '<div class="note ' + note.kind + '">' + esc(note.text) + '</div>' : '') + '</div>';
+    app.innerHTML = h;
+    document.querySelectorAll('.choices button').forEach(b => b.onclick = () => {
+      choice = b.dataset.r;
+      document.querySelectorAll('.choices button').forEach(x => x.classList.toggle('sel', x === b));
+      document.getElementById('guestsWrap').classList.toggle('hidden', choice !== 'Yes');
+      document.getElementById('submit').disabled = !!DATA.preview;
+    });
+    const btn = document.getElementById('submit');
+    if (DATA.preview) btn.disabled = true;
+    btn.onclick = () => {
+      btn.disabled = true; btn.textContent = 'Sending…';
+      call('submitRsvp', [DATA.eventId, DATA.token, choice,
+        document.getElementById('guests') ? document.getElementById('guests').value : 0,
+        document.getElementById('comment').value]).then(d => {
+        DATA = d; choice = '';
+        render({ kind: 'ok', text: 'Thank you! Your RSVP (' + d.current.response + ') has been recorded.' });
+      }, e => {
+        render({ kind: 'err', text: e.message || 'Something went wrong. Please try again.' });
+      });
+    };
+  }
+  ready(() => render());
+</script>
+</body>
+</html>

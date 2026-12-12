@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#13294b">
+  <link rel="icon" type="image/png" href="../board/icon-192.png">
+  <link rel="apple-touch-icon" href="../board/icon-180.png">
+  <title>FOP Lodge</title>
+  <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec"; window.FOP_PAGE = "Checkin";</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+  :root { --navy:#13294b; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --ok:#1f6f3f; --bad:#9b2c2c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; font-size:16px; color:var(--ink); background:#eef1f6; }
+  header { background:var(--navy); color:#fff; padding:16px; font-size:19px; font-weight:bold; border-bottom:4px solid var(--gold); }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:14px; }
+  h1 { font-size:21px; margin:0 0 6px; color:var(--navy); }
+  .muted { color:var(--muted); }
+  label { display:block; font-weight:bold; margin:14px 0 4px; }
+  input[type=text], input[type=email], input[type=tel], textarea { width:100%; padding:10px; font:inherit; border:1px solid var(--line); border-radius:6px; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:normal; margin:12px 0 0; }
+  .check input { width:22px; height:22px; margin-top:1px; flex:none; }
+  .small { font-size:13px; color:var(--muted); font-weight:normal; }
+  .submit { width:100%; margin-top:18px; padding:14px; font:inherit; font-weight:bold; background:var(--navy); color:#fff; border:0; border-radius:6px; cursor:pointer; }
+  .submit:disabled { opacity:.5; }
+  .note { padding:12px; border-radius:6px; margin-top:12px; }
+  .note.ok { background:#e8f4ec; color:var(--ok); }
+  .note.err { background:#f9e9e9; color:var(--bad); }
+  .big { font-size:40px; line-height:1; color:var(--ok); }
+  a { color:var(--navy); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+  <header id="lodge"></header>
+  <main id="app"></main>
+<script>
+  /*
+   * Shared by the member pages (RSVP, Update my info, Check in, Flier).
+   * On Google's page the server fills DATA in and saves go through google.script.run.
+   * The lodge website's copy (github-site/build.js sets window.FOP_API and window.FOP_PAGE) loads and saves
+   * through the web app's doPost instead, so it works in browsers signed in to several Google accounts.
+   */
+  const FOP_API = window.FOP_API || '';
+  const escP_ = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function post_(body) {
+    return fetch(FOP_API, {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ api: 'member' }, body)),
+    }).then(r => r.json().catch(() => { throw new Error('The lodge system didn\'t answer properly. Please try again in a minute.'); }),
+            () => { throw new Error('Couldn\'t reach the lodge. Check your internet connection and try again.'); })
+      .then(r => { if (!r.ok) throw new Error(r.error || 'Something went wrong. Please try again.'); return r.result; });
+  }
+
+  /** Calls one of the page's server functions (submitRsvp, submitProfile, submitCheckin). Returns a promise. */
+  function call(fn, args) {
+    if (!FOP_API) return new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(bad)[fn].apply(null, args));
+    return post_({ action: fn, args: args });
+  }
+
+  /** Starts the page once DATA is here. */
+  function ready(start) {
+    if (!FOP_API) return start();
+    const app = document.getElementById('app');
+    app.innerHTML = '<div class="card muted">Loading…</div>';
+    const q = {};
+    new URLSearchParams(location.search).forEach((v, k) => { q[k] = v; });
+    post_({ action: 'page', q: q }).then(r => {
+      const want = String(r.page || '').toLowerCase();
+      if (want && want !== String(window.FOP_PAGE).toLowerCase()) { location.replace('../' + (want === 'ics' ? '' : want + '/') + location.search); return; }
+      DATA = r.data;
+      document.title = DATA.name ? DATA.lodgeName + ': ' + DATA.name : DATA.lodgeName;
+      start();
+    }).catch(e => {
+      app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + escP_(e.message) + '</p>' +
+        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>.</p></div>';
+    });
+  }
+</script>
+<script>
+  let DATA = null;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const app = document.getElementById('app');
+
+  function done(r) {
+    app.innerHTML = '<div class="card" style="text-align:center"><div class="big">&#10003;</div>' +
+      '<h1 style="margin-top:10px">' + (r.already ? 'You\'re already checked in' : 'You\'re checked in') + '</h1>' +
+      '<p>Welcome, ' + esc(r.first) + '. Thank you for coming to ' + esc(DATA.event.title) + '.</p></div>';
+  }
+
+  function render(note) {
+    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p></div>'; return; }
+    let h = '<div class="card"><h1>Check in</h1><div><b>' + esc(DATA.event.title) + '</b></div><div class="muted">' + esc(DATA.event.line) + '</div></div>';
+    if (!DATA.open) { app.innerHTML = h + '<div class="card">Check-in opens on the day of the event.</div>'; return; }
+    if (DATA.already) { done({ first: DATA.first, already: true }); return; }
+    h += '<div class="card">';
+    if (DATA.token) {
+      h += '<p style="margin-top:0">' + esc(DATA.first) + ', tap below to check in.</p>';
+    } else {
+      h += '<label for="contact" style="margin-top:0">Your cell number or email</label>' +
+           '<input type="text" id="contact" autocomplete="tel" inputmode="email" placeholder="(555) 555-1234 or you@example.com">' +
+           '<p class="small">We use this only to find you on the member list.</p>';
+    }
+    h += '<button class="submit" id="go"' + (DATA.preview ? ' disabled' : '') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Check me in') + '</button>' +
+         (note ? '<div class="note err">' + esc(note) + '</div>' : '') + '</div>';
+    app.innerHTML = h;
+    document.getElementById('go').onclick = () => {
+      const btn = document.getElementById('go');
+      const contactEl = document.getElementById('contact');
+      const contact = contactEl ? contactEl.value : '';
+      btn.disabled = true; btn.textContent = 'Checking in…';
+      call('submitCheckin', [DATA.eventId, DATA.code, DATA.token, contact]).then(done,
+        e => { render(e.message || 'Something went wrong. Please try again.'); if (contactEl) document.getElementById('contact').value = contact; });
+    };
+  }
+  ready(() => { document.getElementById('lodge').textContent = DATA.lodgeName; render(); });
+</script>
+</body>
+</html>

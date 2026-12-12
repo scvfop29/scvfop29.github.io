@@ -1,19 +1,76 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Opening...</title>
+<meta name="theme-color" content="#13294b">
+<link rel="icon" type="image/png" href="board/icon-192.png">
+<title>FOP Lodge</title>
 <script>
-var APP = 'https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec';
-if (location.search) location.replace(APP + location.search);
+  // Every member link (RSVP, Update my info, Check in, Flier, Add to calendar) starts here:
+  // https://scvfop29.github.io/?e=EV001&u=CODE and so on. This page opens the lodge website's copy of that
+  // page, which works whatever Google accounts the browser is signed in to. The same rules as doGet's
+  // memberPage_ in Code.js pick the page (the server double-checks). Anything else goes to the Google web app.
+  var APP = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";
+  var Q = {};
+  new URLSearchParams(location.search).forEach(function (v, k) { Q[k] = v; });
+  (function () {
+    if (!location.search) return;
+    if (Q.app === 'board') { location.replace('board/' + (Q.k ? '#k=' + encodeURIComponent(Q.k) : '')); return; }
+    if (Q.api) { location.replace(APP + location.search); return; }
+    var p = Q.p || (Q.u && !Q.e ? 'profile' : '');
+    var page = Q.f ? 'flier' : p === 'ics' ? 'ics' : p === 'profile' ? 'profile' : p === 'checkin' ? 'checkin' : 'rsvp';
+    if (page !== 'ics') location.replace(page + '/' + location.search);
+    else window.ICS = true;
+  })();
 </script>
+<style>
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; font-size:16px; color:#1b1b1b; background:#eef1f6; }
+  header { background:#13294b; color:#fff; padding:16px; font-size:19px; font-weight:bold; border-bottom:4px solid #c9a227; }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid #d6dbe4; border-radius:8px; padding:18px; margin-bottom:14px; }
+  h1 { font-size:21px; margin:0 0 6px; color:#13294b; }
+  .small { font-size:13px; color:#5f6670; }
+  .btn { display:block; text-align:center; text-decoration:none; margin-top:16px; padding:14px; font-weight:bold; background:#13294b; color:#fff; border-radius:6px; }
+  a { color:#13294b; }
+</style>
 </head>
-<body style="font-family:Arial,sans-serif;padding:24px">
-<p>Opening your lodge page...</p>
-<p><a id="go" href="#">Tap here if nothing happens.</a></p>
-<script>document.getElementById('go').href = APP + location.search;</script>
+<body>
+<header>FOP Lodge</header>
+<main id="app"><div class="card">Opening your lodge page…</div></main>
+<script>
+  var app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var googleLink = '<p class="small">You can also try <a href="' + esc(APP + location.search) + '">the Google version of this link</a>.</p>';
+  if (!location.search) {
+    app.innerHTML = '<div class="card"><h1>Lodge member pages</h1><p>Open the link from your lodge email or text to RSVP, update your info, or check in.</p></div>';
+  } else if (window.ICS) {
+    // "Add to calendar: Apple / Outlook": build the calendar file here instead of downloading it from Google.
+    app.innerHTML = '<div class="card">Getting the calendar file…</div>';
+    fetch(APP, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                 body: JSON.stringify({ api: 'member', action: 'ics', q: Q }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.error);
+        var f = r.result;
+        if (f.error) throw new Error(f.error);
+        if (!f.text) throw new Error('This event doesn\'t have a date yet, so it can\'t go on a calendar.');
+        var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var href = ios ? 'data:text/calendar;charset=utf-8,' + encodeURIComponent(f.text)
+                       : URL.createObjectURL(new Blob([f.text], { type: 'text/calendar;charset=utf-8' }));
+        app.innerHTML = '<div class="card"><h1>Add to your calendar</h1>' +
+          '<p>' + (ios ? 'Tap the button, then <b>Add to Calendar</b>.' : 'Open the downloaded file to add the event to your calendar.') + '</p>' +
+          '<a class="btn" id="add">Add to my calendar</a>' + googleLink + '</div>';
+        var a = document.getElementById('add');
+        a.href = href;
+        if (!ios) { a.download = f.name || 'event.ics'; a.click(); }
+      })
+      .catch(function (e) {
+        app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(e && e.message || 'Something went wrong. Please try again.') + '</p>' + googleLink + '</div>';
+      });
+  }
+</script>
 </body>
 </html>
