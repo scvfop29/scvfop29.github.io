@@ -265,6 +265,19 @@
 
   /* ---------- member picker (search box + results) ---------- */
   // Mounts into el. opts: { allowOther, onPick(member|null, otherName), selected }
+  /** Search used by the raffle tab and the member pickers: names and email by text, phone by digits (3 or more, no letters). */
+  function looksLikeContact(q) { return /@/.test(q) || (!/[a-z]/i.test(q) && q.replace(/\D/g, '').length >= 3); }
+  function personMatches(q, text, phones) {
+    q = String(q || '').trim().toLowerCase();
+    if (!q) return true;
+    if (String(text || '').toLowerCase().indexOf(q) !== -1) return true;
+    if (/[a-z@]/.test(q)) return false;
+    let qd = q.replace(/\D/g, '');
+    if (qd.length < 3) return false;
+    if (qd.length === 11 && qd[0] === '1') qd = qd.slice(1);   // +1 651 ... matches (651) ...
+    return phones.some(p => p && String(p).replace(/\D/g, '').indexOf(qd) !== -1);
+  }
+  function memberSearchText(m) { return fullName(m) + ' ' + m.last + ', ' + m.first + ' ' + m.id + ' ' + (m.email || ''); }
   function memberPicker(el, o) {
     o = o || {};
     let picked = o.selected ? memberById(o.selected) : null;
@@ -275,22 +288,25 @@
         el.querySelector('[data-x]').onclick = () => { picked = null; draw(); o.onPick && o.onPick(null); el.querySelector('input').focus(); };
         return;
       }
-      el.innerHTML = '<input type="search" placeholder="Type a name' + (o.allowOther ? ' (member or not)' : '') + '" autocomplete="off"><div class="picks hidden"></div>' +
+      el.innerHTML = '<input type="search" placeholder="Name, phone or email" autocomplete="off"><div class="picks hidden"></div>' +
         (o.allowOther ? '<div class="hint" style="margin-top:6px">Not a member? Just type their full name and tap "Use this name".</div>' : '');
       const inp = el.querySelector('input'), list = el.querySelector('.picks');
       inp.oninput = () => {
         const q = inp.value.trim().toLowerCase();
         if (!q) { list.classList.add('hidden'); o.onPick && o.onPick(null, ''); return; }
-        const hits = D.members.filter(m => (fullName(m) + ' ' + m.last + ', ' + m.first + ' ' + m.id).toLowerCase().indexOf(q) !== -1).slice(0, 12);
+        const hits = D.members.filter(m => personMatches(q, memberSearchText(m), [m.phone])).slice(0, 12);
+        const byEmail = m => m.email && m.email.toLowerCase().indexOf(q) !== -1 && fullName(m).toLowerCase().indexOf(q) === -1;
+        const contact = looksLikeContact(q);   // a phone number or email isn't a name, so no "Use this name" for it
         list.innerHTML = hits.map(m => '<div class="row" data-id="' + esc(m.id) + '"><div class="main"><div class="name">' + esc(m.last + ', ' + m.first) +
-          '</div><div class="sub">' + esc([m.id, m.phone, m.status !== 'Active' ? m.status : ''].filter(Boolean).join(' · ')) + '</div></div></div>').join('') +
-          (o.allowOther ? '<div class="row" data-other="1"><div class="main"><div class="name">Use this name: ' + esc(inp.value.trim()) + '</div><div class="sub">Not in the member list</div></div></div>' : '') +
+          '</div><div class="sub">' + esc([m.id, m.phone, byEmail(m) ? m.email : '', m.status !== 'Active' ? m.status : ''].filter(Boolean).join(' · ')) + '</div></div></div>').join('') +
+          (o.allowOther && !contact ? '<div class="row" data-other="1"><div class="main"><div class="name">Use this name: ' + esc(inp.value.trim()) + '</div><div class="sub">Not in the member list</div></div></div>' : '') +
+          (!hits.length && contact ? '<div class="empty">No member has that ' + (/@/.test(q) ? 'email' : 'phone number') + '.</div>' : '') +
           (!hits.length && !o.allowOther ? '<div class="empty">No members match.</div>' : '');
         list.classList.remove('hidden');
         list.querySelectorAll('[data-id]').forEach(r => r.onclick = () => { picked = memberById(r.dataset.id); draw(); o.onPick && o.onPick(picked); });
         const other = list.querySelector('[data-other]');
         if (other) other.onclick = () => { list.classList.add('hidden'); o.onPick && o.onPick(null, inp.value.trim(), true); other.remove(); inp.blur(); };
-        if (o.allowOther) o.onPick && o.onPick(null, inp.value.trim());
+        if (o.allowOther) o.onPick && o.onPick(null, contact ? '' : inp.value.trim());
       };
     }
     draw();
@@ -629,8 +645,8 @@
     else h += '<div class="card muted">No raffle sales yet. Recording the first one creates the Raffle Log tab.</div>';
     h += '<div class="grid" style="grid-template-columns:repeat(3,1fr)">' + act('raffle', 'Give tickets', 'rGive') + act('dues', 'Record payment', 'rPay') +
       act('raffle', 'Tickets returned', 'rReturn') + '</div>';
-    if (rf && rf.people.length) {
-      h += '<div class="card"><input type="search" id="rSearch" placeholder="Search names" value="' + esc(RQ) + '"><div id="rList"></div></div>';
+    if ((rf && rf.people.length) || D.members.length) {
+      h += '<div class="card"><input type="search" id="rSearch" placeholder="Search name, phone or email" value="' + esc(RQ) + '"><div id="rList"></div></div>';
     }
     $('view').innerHTML = h;
     $('rGive').onclick = () => raffleForm('give');
@@ -639,13 +655,33 @@
     if ($('rSearch')) { $('rSearch').oninput = () => { RQ = $('rSearch').value; drawRaffleList(); }; drawRaffleList(); }
   }
   function drawRaffleList() {
-    const q = RQ.trim().toLowerCase();
-    const list = D.raffle.people.filter(p => !q || p.name.toLowerCase().indexOf(q) !== -1);
-    $('rList').innerHTML = list.map(p => '<div class="row" data-k="' + esc(p.key) + '"><div class="main"><div class="name">' + esc(p.name) +
-      (p.owes > 0 ? ' <span class="pill bad">owes ' + money(p.owes) + '</span>' : p.out > 0 ? ' <span class="pill ok">paid up</span>' : '') +
-      '</div><div class="sub">' + esc(p.out + ' tickets · paid ' + money(p.paid)) + '</div></div><div class="right">&rsaquo;</div></div>').join('') ||
-      '<div class="empty">No one matches.</div>';
+    const q = RQ.trim();
+    const people = D.raffle ? D.raffle.people : [];
+    const list = people.filter(p => {
+      const m = p.memberId ? memberById(p.memberId) : null;
+      return personMatches(q, p.name + ' ' + (m ? m.email : ''), [p.phone, m && m.phone]);
+    });
+    let h = list.map(p => {
+      const m = p.memberId ? memberById(p.memberId) : null;
+      return '<div class="row" data-k="' + esc(p.key) + '"><div class="main"><div class="name">' + esc(p.name) +
+        (p.owes > 0 ? ' <span class="pill bad">owes ' + money(p.owes) + '</span>' : p.out > 0 ? ' <span class="pill ok">paid up</span>' : '') +
+        '</div><div class="sub">' + esc([p.out + ' tickets · paid ' + money(p.paid), q ? p.phone || (m && m.phone) : ''].filter(Boolean).join(' · ')) +
+        '</div></div><div class="right">&rsaquo;</div></div>';
+    }).join('');
+    // While searching, members who have no tickets yet show up too, so anyone can be found and given tickets from here.
+    if (q) {
+      const have = {};
+      people.forEach(p => { if (p.memberId) have[p.memberId] = true; });
+      const more = D.members.filter(m => !have[m.id] && personMatches(q, memberSearchText(m), [m.phone])).slice(0, 10);
+      if (more.length) {
+        h += '<div class="hint" style="margin:12px 0 2px">No tickets yet</div>' + more.map(m => '<div class="row" data-m="' + esc(m.id) + '"><div class="main"><div class="name">' +
+          esc(fullName(m)) + (m.status !== 'Active' ? ' <span class="hint">' + esc(m.status) + '</span>' : '') + '</div><div class="sub">' +
+          esc([m.phone, m.email].filter(Boolean).join(' · ') || m.id) + '</div></div><div class="right"><span class="btn sm">Give tickets</span></div></div>').join('');
+      }
+    }
+    $('rList').innerHTML = h || (q ? '<div class="empty">No one matches.</div>' : '<div class="empty">Type a name, phone number or email to find someone.</div>');
     $('rList').querySelectorAll('[data-k]').forEach(r => r.onclick = () => rafflePerson(r.dataset.k));
+    $('rList').querySelectorAll('[data-m]').forEach(r => r.onclick = () => { const m = memberById(r.dataset.m); raffleForm('give', { memberId: m.id, name: fullName(m) }); });
   }
   function rafflePerson(key) {
     const p = D.raffle.people.find(x => x.key === key);
