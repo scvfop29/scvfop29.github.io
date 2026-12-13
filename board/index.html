@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "e8ccbaced732"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -996,6 +996,34 @@
     const c = cacheLoad();
     if (c) { D = c.d; showHeader(D); render(); load(true); } else load(false);
   }
+</script>
+<script>
+  (function () {
+    var last = 0;
+    function busy() {
+      var f = document.activeElement;
+      return !document.getElementById('sheet').classList.contains('hidden') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
+    }
+    function check(force) {
+      if (!force && Date.now() - last < 60000) return;
+      last = Date.now();
+      fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store', credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (t) {
+          var m = /window[.]FOP_BUILD = "(\w+)"/.exec(t);
+          if (!m || m[1] === window.FOP_BUILD) return;
+          var tried = ''; try { tried = sessionStorage.getItem('fopBuildTried') || ''; } catch (e) {}
+          if (tried === m[1]) return;                // switched once already this session: don't loop
+          if (busy()) { last = 0; return; }          // try again next time
+          try { sessionStorage.setItem('fopBuildTried', m[1]); } catch (e) {}
+          location.replace(location.pathname + '?v=' + m[1] + location.hash);
+        })
+        .catch(function () {});
+    }
+    check(true);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(false); });
+    document.getElementById('reload').addEventListener('click', function () { check(true); });
+  })();
 </script>
 </body>
 </html>
