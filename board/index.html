@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "e8ccbaced732"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "971cba483046"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -135,6 +135,17 @@
     #reload.busy { animation:sp 1s linear infinite; opacity:.75; }
     .preview { white-space:pre-wrap; font-size:14px; background:#e9f1ff; border-radius:14px; padding:10px 12px; margin-top:6px; }
     a { color:var(--navy); }
+    :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+    .row:focus-visible, .card.click:focus-visible { outline-offset:-3px; }
+    #toast { display:flex; align-items:center; gap:12px; width:max-content; max-width:min(440px, calc(100vw - 32px)); }
+    #toast button { flex:none; background:#fff; color:#1b1b1b; border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
+    .total { font-size:34px; font-weight:800; color:var(--navy); line-height:1.1; }
+    .lines { margin-top:8px; font-size:15px; }
+    .lines div { display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px dashed #e3e6ec; }
+    .lines div:last-child { border-bottom:0; }
+    .err-text { color:var(--bad); }
+    #sheet:focus { outline:none; }
+    #hSub.offline { color:#ffd27a; font-weight:600; }
   </style>
 </head>
 <body>
@@ -145,8 +156,8 @@
   <nav class="tabs" id="tabs"></nav>
   <main id="view"><div class="empty"><span class="spin"></span> Loading…</div></main>
   <div id="backdrop" class="hidden"></div>
-  <div id="sheet" class="hidden" role="dialog" aria-modal="true"><div class="sh"><div class="t" id="shTitle"></div><button id="shClose" aria-label="Close">&times;</button></div><div id="shBody"></div></div>
-  <div id="toast" class="hidden"></div>
+  <div id="sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1"><div class="sh"><div class="t" id="shTitle"></div><button id="shClose" aria-label="Close">&times;</button></div><div id="shBody"></div></div>
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
 <script>
   const KEY = (function () {
@@ -169,15 +180,24 @@
   // On the lodge's GitHub site the page talks to the sheet with fetch and no Google cookies, so it
   // works whatever Google accounts the browser has. Served by Apps Script, it uses google.script.run.
   const API_URL = window.FOP_API || '';
+  // A "transient" error means the request may not have reached the sheet (no signal, Google busy). Entries
+  // that hit one wait on this device and are sent again later (see the outbox below).
+  function transient(msg) { const e = new Error(msg); e.transient = true; return e; }
   function api(action, args) {
     if (!API_URL) return new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => bad(e && e.message ? e : new Error(String(e))))
       .boardApi(KEY, action, args || {}));
-    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store',
+    const ctl = window.AbortController ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 60000) : 0;
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl ? ctl.signal : undefined,
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({ api: 'board', k: KEY, action: action, args: args || {} }) })
-      .catch(() => { throw new Error('Couldn\'t reach the lodge spreadsheet. Check your internet connection and try again.'); })
-      .then(r => { if (!r.ok) throw new Error('The lodge spreadsheet didn\'t answer (error ' + r.status + '). Try again in a minute.'); return r.json(); })
-      .then(r => { if (!r.ok) throw new Error(r.error || 'Something went wrong.'); return r.result; });
+      .catch(() => { throw transient('Couldn\'t reach the lodge spreadsheet. Check your internet connection and try again.'); })
+      .then(r => {
+        if (!r.ok) throw transient('The lodge spreadsheet didn\'t answer (error ' + r.status + '). Try again in a minute.');
+        return r.json().catch(() => { throw transient('The lodge spreadsheet sent back something unexpected. Try again in a minute.'); });
+      })
+      .then(r => { clearTimeout(timer); if (!r.ok) throw new Error(r.error || 'Something went wrong.'); return r.result; },
+            e => { clearTimeout(timer); throw e; });
   }
   // On the lodge website the app keeps its last data on this device, so it opens instantly and then
   // updates in the background (Google takes several seconds to read the sheet).
@@ -188,36 +208,191 @@
   }
   function cacheSave(d) { if (API_URL) try { localStorage.setItem(CACHE_ID, JSON.stringify({ tag: CACHE_TAG, at: Date.now(), d: d })); } catch (e) {} }
   function cacheClear() { try { localStorage.removeItem(CACHE_ID); } catch (e) {} }
-  function showHeader(d) { $('hTitle').textContent = d.lodgeName || LODGE; $('hSub').textContent = 'FOP Board · ' + d.me; }
+  function stored(id) { try { return JSON.parse(localStorage.getItem(id) || 'null'); } catch (e) { return null; } }
+  function store(id, v) { try { localStorage.setItem(id, JSON.stringify(v)); } catch (e) {} }
+
+  /** "7:42 PM" today, "Dec 16, 7:42 PM" another day. */
+  function fmtWhen(ms) {
+    const d = new Date(ms), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + t;
+  }
+  function ymdOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  let offline = false;
+  // The header says how fresh the numbers are, so nobody acts on old ones without knowing.
+  function updateSub() {
+    const s = loading ? 'Updating…' : offline && loadedAt ? 'No connection · showing ' + fmtWhen(loadedAt) : loadedAt ? 'Updated ' + fmtWhen(loadedAt) : 'FOP Board';
+    $('hSub').textContent = s + (D && D.me ? ' · ' + D.me : '');
+    $('hSub').classList.toggle('offline', !!offline);
+  }
+  function showHeader(d) { $('hTitle').textContent = d.lodgeName || LODGE; updateSub(); }
+  /** Redraw, unless someone is typing in the page (the composer or a search box); the new data shows next time. */
+  function softRender() {
+    const f = document.activeElement;
+    if (!(f && $('view').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) render();
+  }
   let loading = null;
   function load(quiet) {
     if (!quiet) $('view').innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>';
     if (loading) return loading;
     $('reload').classList.add('busy');
     loading = api('boot').then(d => {
-      D = d; loadedAt = Date.now(); cacheSave(d); showHeader(d);
-      // Don't redraw under someone who is typing (the composer or a search box); the new data is used next time.
-      const f = document.activeElement;
-      if (!quiet || !(f && $('view').contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) render();
+      D = d; loadedAt = Date.now(); offline = false; cacheSave(d); showHeader(d);
+      if (!quiet) render(); else softRender();
+      setTimeout(flushOutbox, 0);
     }).catch(e => {
       if (/isn't valid/.test(e.message)) { cacheClear(); D = null; }
+      if (e.transient && D) offline = true;
       if (!quiet || !D) $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>'; else toast(e.message, true);
-    }).finally(() => { loading = null; $('reload').classList.remove('busy'); });
+    }).finally(() => { loading = null; $('reload').classList.remove('busy'); updateSub(); });
+    updateSub();
     return loading;
+  }
+
+  /* ---------- saving: offline outbox, and undo ---------- */
+  // Entries made with no signal (a basement hall) wait in this device's outbox and go to the sheet when the
+  // connection is back. Each carries an id, so the sheet records it once even if a send is repeated.
+  const OUTBOX_ID = 'fopBoardOutbox', RECENT_ID = 'fopBoardRecent';
+  function newCid() {
+    const a = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, b => ('0' + b.toString(16)).slice(-2)).join('');
+  }
+  function outboxAll() { const l = stored(OUTBOX_ID); return Array.isArray(l) ? l : []; }
+  function outboxItems() { return outboxAll().filter(x => x.tag === CACHE_TAG); }
+  function outboxSet(fn) { store(OUTBOX_ID, fn(outboxAll())); }
+  /**
+   * Saves an entry. Resolves { result } once the sheet has it, or { queued: true } when there's no connection
+   * (it's kept on this device). Rejects with the sheet's message when the entry itself is refused.
+   */
+  function submit(action, args, label, btn, msgEl) {
+    if (btn) working(btn, true, 'Saving…');
+    return api(action, args).then(r => { if (btn) working(btn, false); return { result: r }; }, e => {
+      if (btn) working(btn, false);
+      if (e.transient && API_URL) {
+        outboxSet(l => l.concat([{ id: newCid(), tag: CACHE_TAG, action: action, args: args, label: label, at: Date.now() }]));
+        offline = true; updateSub();
+        return { queued: true };
+      }
+      if (msgEl) note(msgEl, 'err', e.message); else toast(e.message, true);
+      throw e;
+    });
+  }
+  function queuedToast() { toast('No connection, so it\'s saved on this device. It goes to the sheet when you\'re back online.'); }
+  let flushing = false;
+  function flushOutbox() {
+    if (flushing || !API_URL || !outboxItems().some(x => !x.error)) return;
+    flushing = true;
+    let sent = 0;
+    const done = () => {
+      flushing = false;
+      if (sent) { toast(sent + (sent === 1 ? ' entry' : ' entries') + ' from this device went to the sheet.'); load(true); } else softRender();
+    };
+    const next = () => {
+      const item = outboxItems().find(x => !x.error);
+      if (!item) return done();
+      api(item.action, item.args).then(r => {
+        outboxSet(l => l.filter(x => x.id !== item.id)); sent++;
+        if (r && r.undo) remember(r.undo, item.label);
+        next();
+      }, e => {
+        if (e.transient) { offline = true; updateSub(); return done(); }
+        outboxSet(l => l.map(x => (x.id === item.id ? Object.assign(x, { error: e.message }) : x)));
+        next();
+      });
+    };
+    next();
+  }
+  function outboxCard() {
+    const items = outboxItems();
+    if (!items.length) return '';
+    const waiting = items.filter(x => !x.error), failed = items.filter(x => x.error);
+    let h = '<div class="card warn">';
+    if (waiting.length) h += '<h3>' + waiting.length + (waiting.length === 1 ? ' entry is' : ' entries are') + ' saved on this device, waiting to send</h3>' +
+      '<div class="small">' + waiting.map(x => esc(x.label) + ' <span class="muted">(' + esc(fmtWhen(x.at)) + ')</span>').join('<br>') + '</div>' +
+      '<div class="small muted" style="margin-top:6px">They go to the sheet on their own when the connection is back. The totals here don\'t include them yet.</div>' +
+      '<div class="btns"><button class="btn sm" data-ob-send>Send now</button></div>';
+    failed.forEach(x => {
+      h += '<div class="note err" style="margin-top:10px">Not saved: ' + esc(x.label) + '\n' + esc(x.error) + '</div>' +
+        '<div class="btns"><button class="btn sm danger" data-ob-drop="' + esc(x.id) + '">Remove it (enter it again if needed)</button></div>';
+    });
+    return h + '</div>';
+  }
+  // Entries this board member saved (with the sheet's undo id), so a mistake can be taken back for a day.
+  function recentItems() {
+    const l = stored(RECENT_ID);
+    return (Array.isArray(l) ? l : []).filter(x => x.tag === CACHE_TAG && Date.now() - x.at < 20 * 3600000);
+  }
+  function remember(id, label) {
+    if (!id) return;
+    store(RECENT_ID, [{ id: id, label: label, at: Date.now(), tag: CACHE_TAG }].concat(recentItems().filter(x => x.id !== id)).slice(0, 30));
+  }
+  function forget(id) { store(RECENT_ID, recentItems().filter(x => x.id !== id)); }
+  function undoAction(id) { return id ? { label: 'Undo', fn: () => undo(id, false) } : null; }
+  function undo(id, ask) {
+    const it = recentItems().find(x => x.id === id);
+    if (ask && !confirm('Undo this entry?\n\n' + (it ? it.label : ''))) return;
+    toast('Undoing…');
+    api('undo', { id: id }).then(r => {
+      forget(id);
+      if (r.raffle) D.raffle = r.raffle;
+      toast('Undone: ' + r.label); render(); load(true);
+    }).catch(e => {
+      if (!e.transient && /anymore|isn't in|changed/.test(e.message)) { forget(id); softRender(); }
+      toast(e.message, true);
+    });
+  }
+  function recentCard() {
+    const l = recentItems();
+    if (!l.length) return '';
+    return '<div class="card"><h3>Your recent entries</h3>' + l.slice(0, 6).map(x => '<div class="row" style="cursor:default"><div class="main"><div>' +
+      esc(x.label) + '</div><div class="sub">' + esc(fmtWhen(x.at)) + '</div></div><div class="right"><button class="btn sm" data-undo="' + esc(x.id) +
+      '">Undo</button></div></div>').join('') + '<div class="hint" style="margin-top:6px">Undo works for a day. After that, fix mistakes in the spreadsheet.</div></div>';
+  }
+  /** Buttons inside the outbox and recent-entries cards. */
+  function wireCards() {
+    document.querySelectorAll('[data-ob-send]').forEach(b => b.onclick = () => { toast('Sending…'); flushOutbox(); });
+    document.querySelectorAll('[data-ob-drop]').forEach(b => b.onclick = () => {
+      if (!confirm('Remove this entry from this device? It was not saved to the sheet.')) return;
+      outboxSet(l => l.filter(x => x.id !== b.dataset.obDrop)); render();
+    });
+    document.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => undo(b.dataset.undo, true));
   }
 
   /* ---------- ui helpers ---------- */
   let toastTimer;
-  function toast(text, err) {
-    const t = $('toast'); t.textContent = text; t.className = err ? 'err' : ''; clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 6000 : 3200);
+  /** action = { label, fn } adds a button (Undo) and keeps the message up longer. */
+  function toast(text, err, action) {
+    const t = $('toast');
+    t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
+    if (action) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+      b.onclick = () => { t.classList.add('hidden'); action.fn(); };
+      t.appendChild(b);
+    }
+    t.className = err ? 'err' : ''; clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), action ? 10000 : err ? 6000 : 3200);
   }
+  let sheetFrom = null;
   function openSheet(title, html) {
+    if ($('sheet').classList.contains('hidden')) sheetFrom = document.activeElement;
     $('shTitle').textContent = title; $('shBody').innerHTML = html;
     $('sheet').classList.remove('hidden'); $('backdrop').classList.remove('hidden'); $('sheet').scrollTop = 0;
+    $('sheet').focus({ preventScroll: true });
   }
-  function closeSheet() { $('sheet').classList.add('hidden'); $('backdrop').classList.add('hidden'); $('shBody').innerHTML = ''; }
+  function closeSheet() {
+    $('sheet').classList.add('hidden'); $('backdrop').classList.add('hidden'); $('shBody').innerHTML = '';
+    if (sheetFrom && document.contains(sheetFrom) && sheetFrom.focus) sheetFrom.focus({ preventScroll: true });
+    sheetFrom = null;
+  }
   $('shClose').onclick = closeSheet; $('backdrop').onclick = closeSheet;
+  // Keyboard use (the installed computer app): list rows, tiles and chips act like buttons, Esc closes a sheet.
+  const CLICKABLE = '.row[data-k], .row[data-m], .row[data-id], .row[data-ev], .row[data-other], .row[data-tk], .act, .chip, .card.click';
+  new MutationObserver(() => {
+    document.querySelectorAll(CLICKABLE).forEach(el => { if (!el.hasAttribute('tabindex')) { el.tabIndex = 0; el.setAttribute('role', 'button'); } });
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) { closeSheet(); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(CLICKABLE)) { e.preventDefault(); e.target.click(); }
+  });
   function note(el, kind, text) { el.className = 'note ' + kind; el.textContent = text; el.classList.remove('hidden'); }
   function working(btn, on, label) {
     if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spin"></span> ' + esc(label || 'Working…'); btn.disabled = true; }
@@ -270,14 +445,104 @@
   function personMatches(q, text, phones) {
     q = String(q || '').trim().toLowerCase();
     if (!q) return true;
-    if (String(text || '').toLowerCase().indexOf(q) !== -1) return true;
-    if (/[a-z@]/.test(q)) return false;
+    const t = String(text || '').toLowerCase();
+    if (t.indexOf(q) !== -1) return true;
+    if (/[a-z@]/.test(q)) return q.split(/[\s,]+/).filter(String).every(w => t.indexOf(w) !== -1);   // "carter chris"
     let qd = q.replace(/\D/g, '');
     if (qd.length < 3) return false;
     if (qd.length === 11 && qd[0] === '1') qd = qd.slice(1);   // +1 651 ... matches (651) ...
     return phones.some(p => p && String(p).replace(/\D/g, '').indexOf(qd) !== -1);
   }
   function memberSearchText(m) { return fullName(m) + ' ' + m.last + ', ' + m.first + ' ' + m.id + ' ' + (m.email || ''); }
+
+  /* ---------- raffle helpers ---------- */
+  /** The raffle's settings (older saved data on this device may not have them yet). */
+  function cfg() {
+    const rf = D.raffle || {};
+    const c = Object.assign({ name: 'Cash Raffle', price: rf.price || 20, tickets: rf.total || 500, first: rf.first || 1,
+                              grand: '', prizes: '', drawing: '', place: '' }, D.raffleCfg || {});
+    c.last = c.first + c.tickets - 1;
+    return c;
+  }
+  function payMethods() { return D.payMethods || ['Cash', 'Check', 'Venmo', 'PayPal', 'Card', 'Other']; }
+  /** Same reading as the sheet's: "101-120, 135" -> sorted list; null = words, not numbers; throws on a bad range. */
+  function parseNums(s, lo, hi) {
+    let t = String(s || '').toLowerCase().trim();
+    if (!t) return [];
+    t = t.replace(/#/g, ' ').replace(/\s*(?:-|–|—|\bto\b|\bthru\b|\bthrough\b)\s*/g, '-').replace(/\s*(?:,|;|&|\band\b)\s*/g, ',').trim();
+    if (!/^[\d\s,-]+$/.test(t)) return null;
+    const seen = {};
+    for (const part of t.split(/[,\s]+/).filter(String)) {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+      if (!m) return null;
+      const a = Number(m[1]), b = m[2] == null ? a : Number(m[2]);
+      if (b < a) throw new Error('"' + part + '" goes backwards. Put the lower number first.');
+      if (a < lo || b > hi) throw new Error('Ticket numbers go from ' + lo + ' to ' + hi + '.');
+      for (let n = a; n <= b; n++) seen[n] = true;
+    }
+    return Object.keys(seen).map(Number).sort((x, y) => x - y);
+  }
+  function rangesText(r) { return (r || []).map(x => (x[0] === x[1] ? String(x[0]) : x[0] + '-' + x[1])).join(', '); }
+  function listText(list) {
+    const r = [];
+    list.forEach(n => { const l = r[r.length - 1]; if (l && n === l[1] + 1) l[1] = n; else r.push([n, n]); });
+    return rangesText(r);
+  }
+  /** Who has ticket n (by the numbers recorded), or null. */
+  function ticketHolder(n) {
+    return D.raffle ? D.raffle.people.find(p => (p.held || []).some(r => n >= r[0] && n <= r[1])) || null : null;
+  }
+
+  /* ---------- money recorded (raffle + dues), for counting the cash at the end of the night ---------- */
+  function moneyEntries() {
+    const out = [];
+    (D.raffle ? D.raffle.people : []).forEach(p => p.entries.forEach(e => {
+      if (e.cash) out.push({ ymd: e.ymd || '', time: e.time || '', by: e.by || '', amount: e.cash, method: e.method || '', kind: 'Raffle', name: p.name,
+                             what: e.action === 'Gave' ? 'raffle, with ' + Math.abs(e.tickets) + ' tickets' : 'raffle payment', note: e.note });
+    }));
+    (D.duesPayments || []).forEach(d => out.push({ ymd: d.ymd, time: d.time, by: d.by, amount: d.amount, method: d.method || '', kind: 'Dues', name: d.name,
+                                                   what: d.year + ' dues', note: d.notes }));
+    const mins = t => { const m = /(\d+):(\d+)\s*(AM|PM)?/i.exec(t || ''); return m ? (Number(m[1]) % 12 + (/pm/i.test(m[3] || '') ? 12 : 0)) * 60 + Number(m[2]) : 0; };
+    return out.sort((a, b) => (a.ymd + String(mins(a.time)).padStart(4, '0')).localeCompare(b.ymd + String(mins(b.time)).padStart(4, '0')));
+  }
+  function isMe(by) { return String(by || '').toLowerCase() === String(D.me || '').toLowerCase(); }
+  function moneySheet(day, who) {
+    const all = moneyEntries(), today = ymdOf(new Date());
+    day = day || today; who = who || 'me';
+    const days = Array.from(new Set([today].concat(all.map(x => x.ymd).filter(Boolean)))).sort().reverse().slice(0, 30);
+    const dayLabel = y => { const p = y.split('-').map(Number); const d = new Date(p[0], p[1] - 1, p[2]);
+      return (y === today ? 'Today, ' : '') + d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+    const list = all.filter(x => x.ymd === day && (who === 'all' || isMe(x.by)));
+    const total = list.reduce((n, x) => n + x.amount, 0);
+    const sumBy = k => { const o = {}; list.forEach(x => { const key = x[k] || 'Not noted'; o[key] = (o[key] || 0) + x.amount; }); return o; };
+    const byMethod = sumBy('method'), byKind = sumBy('kind');
+    const lines = o => '<div class="lines">' + Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => '<div><span>' + esc(k) + '</span><b>' + money2(o[k]) + '</b></div>').join('') + '</div>';
+    const summary = dayLabel(day) + (who === 'me' ? ' (recorded by ' + D.me + ')' : ' (everyone)') + ': ' + money2(total) +
+      (list.length ? '\n' + Object.keys(byMethod).map(k => k + ' ' + money2(byMethod[k])).join(', ') + '\n' + Object.keys(byKind).map(k => k + ' ' + money2(byKind[k])).join(', ') : '');
+    let h = '<div class="two"><select id="mDay">' + opts(days.map(y => ({ value: y, label: dayLabel(y) })), null, day) + '</select>' +
+      '<div class="seg" id="mWho" style="flex:none"><button data-w="me" class="' + (who === 'me' ? 'on' : '') + '">Me</button><button data-w="all" class="' + (who === 'all' ? 'on' : '') + '">Everyone</button></div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="total">' + money2(total) + '</div><div class="muted small">' + list.length + ' payment' + (list.length === 1 ? '' : 's') +
+      ' recorded ' + (who === 'me' ? 'by you' : 'by anyone') + '</div>' + (list.length ? lines(byMethod) + lines(byKind) : '') + '</div>';
+    h += list.length ? '<div class="card">' + list.slice().reverse().map(x => '<div class="row" style="cursor:default"><div class="main"><div class="name">' + esc(x.name) +
+      '</div><div class="sub">' + esc([x.time, x.what, x.method || 'paid by not noted', x.note, who === 'all' ? (x.by ? 'by ' + x.by : 'by (not noted)') : ''].filter(Boolean).join(' · ')) +
+      '</div></div><div class="right"><b>' + money2(x.amount) + '</b></div></div>').join('') + '</div>'
+      : '<div class="empty">No payments recorded ' + (who === 'me' ? 'by you ' : '') + 'that day.</div>';
+    h += '<div class="btns"><button class="btn" id="mCopy">Copy the totals</button></div>' +
+      '<div class="hint" style="margin-top:8px">Counts payments recorded in this app on that day: raffle money and dues. Entries made in the spreadsheet itself' +
+      ' may not say who took them or how they were paid.</div>';
+    openSheet('Count the money', h);
+    $('mDay').onchange = () => moneySheet($('mDay').value, who);
+    $('mWho').querySelectorAll('button').forEach(b => b.onclick = () => moneySheet(day, b.dataset.w));
+    $('mCopy').onclick = () => {
+      const done = () => toast('Copied. Paste it in a text or email.');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(summary).then(done, () => prompt('Copy this:', summary));
+      else prompt('Copy this:', summary);
+    };
+  }
+  function moneyToday() {
+    const t = ymdOf(new Date()), l = moneyEntries().filter(x => x.ymd === t);
+    return { all: l.reduce((n, x) => n + x.amount, 0), mine: l.filter(x => isMe(x.by)).reduce((n, x) => n + x.amount, 0), n: l.length };
+  }
   function memberPicker(el, o) {
     o = o || {};
     let picked = o.selected ? memberById(o.selected) : null;
@@ -318,7 +583,7 @@
    * ===================================================================== */
   function renderHome() {
     const c = D.counts, dues = D.dues, rf = D.raffle, tx = D.texts;
-    let h = '';
+    let h = outboxCard();
     if (D.smsProvider === 'iphone' && (tx.waiting || tx.stuck)) {
       h += '<div class="card warn">';
       if (tx.waiting) h += '<h3>' + tx.waiting + ' text' + (tx.waiting === 1 ? '' : 's') + ' waiting to go out</h3>' + textsButton(tx.waiting) +
@@ -331,6 +596,11 @@
     h += '<div class="grid">' +
       act('send', 'Send a message', 'q-send') + act('raffle', 'Raffle tickets', 'q-raffle') + act('dues', 'Record dues', 'q-dues') +
       act('events', 'New event', 'q-event') + act('search', 'Find a member', 'q-find') + act('plus', 'Add a member', 'q-add') + '</div>';
+
+    const mt = moneyToday();
+    if (mt.n) h += '<div class="card click" id="hMoney"><h3>Money recorded today</h3><div class="stats">' + stat(money2(mt.mine), 'by you') +
+      stat(money2(mt.all), 'by everyone') + '</div><div class="hint" style="margin-top:6px">Tap to count it up by cash, check and Venmo.</div></div>';
+    h += recentCard();
 
     const up = D.events.filter(e => e.upcoming).reverse();
     h += '<div class="card"><h3>Upcoming events</h3>' + (up.length ? up.map(e =>
@@ -369,7 +639,9 @@
     on('q-add', () => memberForm(null));
     on('hDues', () => { MFILTER = 'owes'; go('members'); });
     on('hRaffle', () => go('raffle'));
+    on('hMoney', () => moneySheet());
     on('install', installHelp);
+    wireCards();
     document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
     on('cancelTexts', () => {
       if (!confirm('Cancel all ' + D.texts.waiting + ' waiting texts? The Shortcut will not send them.')) return;
@@ -408,9 +680,13 @@
   const TEMPLATES = {
     meeting: { n: 'Meeting notice', s: 'Monthly Lodge Meeting', b: 'Hello {first},\n\nOur monthly lodge meeting is coming up. Please plan to attend. We will cover old business, new business, and committee reports.\n\nDetails are below. Please let us know if you can make it.\n\nFraternally,\nThe Secretary' },
     event: { n: 'Event', s: 'You\'re invited', b: 'Hello {first},\n\nYou and your family are invited! Details are below. Please RSVP so we can plan food and seating.\n\nFraternally,\nThe Board' },
-    raffle: { n: 'Raffle tickets', s: 'Cash Raffle: $2,000 grand prize, tickets $20', noRsvp: true, flier: true,
-              b: 'Hello {first},\n\nGood news: our Cash Raffle tickets are finally in! We\'re selling 500 tickets at $20 each, and every ticket sold supports the lodge.\n\nI\'ve also created a flier that you can easily share if you\'d like. It\'s below, so feel free to pass it along to family, friends, and coworkers.\n\nGrand prize: $2,000\nAdditional prizes: $1,500, $500, and four $250 prizes\nTickets: $20 each (only 500 available)\nDrawing: Thursday, March 4, 2027 at 7:00 PM\nAmerican Legion Post 225, 355 W Broadway, Forest Lake\n\nWant tickets? Just reply to this message and let me know how many you\'d like and how you\'d like to get them: pick them up at the next lodge meeting, have me drop them off, or have them mailed to you.\n\nNeed not be present to win. Must be 18 or older to purchase or win.\n\nFraternally,\nThe Secretary',
-              t: 'Raffle tickets are finally in! We\'re selling 500 tickets at $20 each. $2,000 grand prize, plus $1,500, $500 and four $250 prizes. Drawing Thu, Mar 4, 2027 at 7 PM, American Legion Post 225, Forest Lake. Want tickets? Reply with how many and how you\'d like to get them (pick up at a meeting, drop-off, or mail). I\'ve also made a flier you can easily share, link below.' },
+    // {raffle} {price} {tickets} {grand} {prizes} {drawing} {place} come from Raffle > Raffle settings.
+    raffle: { n: 'Raffle tickets', s: '{raffle}: {grand} grand prize, tickets {price}', noRsvp: true, flier: true,
+              b: 'Hello {first},\n\nGood news: our {raffle} tickets are finally in! We\'re selling {tickets} tickets at {price} each, and every ticket sold supports the lodge.\n\nI\'ve also created a flier that you can easily share if you\'d like. It\'s below, so feel free to pass it along to family, friends, and coworkers.\n\nGrand prize: {grand}\nAdditional prizes: {prizes}\nTickets: {price} each (only {tickets} available)\nDrawing: {drawing}\n{place}\n\nWant tickets? Just reply to this message and let me know how many you\'d like and how you\'d like to get them: pick them up at the next lodge meeting, have me drop them off, or have them mailed to you.\n\nNeed not be present to win. Must be 18 or older to purchase or win.\n\nFraternally,\nThe Secretary',
+              t: 'Raffle tickets are finally in! We\'re selling {tickets} tickets at {price} each. {grand} grand prize, plus {prizes}. Drawing {drawing}, {place}. Want tickets? Reply with how many and how you\'d like to get them (pick up at a meeting, drop-off, or mail). I\'ve also made a flier you can easily share, link below.' },
+    raffleDue: { n: 'Raffle money due', s: '{raffle}: your ticket balance', noRsvp: true, aud: 'raffle_owes',
+                 b: 'Hello {first},\n\nThank you for selling {raffle} tickets for the lodge! Our records show a balance for the tickets you have, shown below.\n\nPlease bring the money, and any tickets you couldn\'t sell, to the next lodge meeting, or reply to let us know how you\'d like to settle up. The drawing is {drawing}.\n\nFraternally,\nThe Secretary',
+                 t: 'Thank you for selling {raffle} tickets! Please bring the money and any unsold tickets to the next meeting, or reply to settle up. Drawing: {drawing}.' },
     news: { n: 'News', s: 'Lodge News', b: 'Hello {first},\n\nHere is the latest from the lodge:\n\n• \n• \n• \n\nFraternally,\nThe Secretary' },
     dues: { n: 'Dues reminder', s: 'Dues reminder', b: 'Hello {first},\n\nOur records show your lodge dues for this year are still outstanding. You can pay at the next meeting or contact the Treasurer.\n\nIf you have already paid, thank you, and please reply so we can update our records.\n\nFraternally,\nThe Secretary' },
     reminder: { n: 'RSVP reminder', s: 'Reminder: please RSVP', b: 'Hello {first},\n\nWe haven\'t heard from you yet. Please take a second to RSVP using the buttons below.\n\nThank you!' },
@@ -443,6 +719,7 @@
         { value: 'all', label: 'All current members' }, { value: 'status', label: 'Members with a certain status…' },
         { value: 'group', label: 'A group…' }, { value: 'dues_unpaid', label: 'Members who still owe dues…' },
         { value: 'event_noreply', label: 'Haven\'t RSVP\'d to an event…' }, { value: 'event_yes', label: 'Said Yes/Maybe to an event…' },
+        { value: 'raffle_owes', label: 'Members who owe raffle money' },
         { value: 'member', label: 'One member…' }, { value: 'me', label: 'Just me (test send)' }], null, d.aud) + '</select>' +
       '<div id="sAudMore"></div><div id="sCount" class="box muted">Counting…</div>' +
 
@@ -472,7 +749,7 @@
       $('sChan').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       $('sTextWrap').classList.toggle('hidden', !d.text); preview(); count();
     });
-    $('sAud').onchange = () => { d.aud = $('sAud').value; audMore(); count(); };
+    $('sAud').onchange = () => { d.aud = $('sAud').value; audMore(); count(); preview(); };
     document.querySelectorAll('[data-t]').forEach(c => c.onclick = () => applyTemplate(c.dataset.t));
     $('sEvent').onchange = () => { d.event = $('sEvent').value; preview(); };
     $('sRsvp').onchange = () => { d.rsvp = $('sRsvp').checked; preview(); };
@@ -498,6 +775,7 @@
     if (t === 'dues_unpaid') h = '<select id="sYear" style="margin-top:8px">' + opts(D.dues.years.map(y => ({ value: y, label: y })), 'Choose a year', d.year || D.dues.year) + '</select>' +
       '<div class="hint" style="margin-top:6px">Each member\'s balance' + (D.payReady ? ' and how to pay are' : ' is') + ' added automatically.</div>';
     if (t === 'event_noreply' || t === 'event_yes') h = '<select id="sEv" style="margin-top:8px">' + opts(D.events.map(e => ({ value: e.id, label: e.label })), 'Choose an event', d.ev) + '</select>';
+    if (t === 'raffle_owes') h = '<div class="hint" style="margin-top:6px">Each member\'s ticket count and what they still owe are added automatically.</div>';
     if (t === 'member') h = '<div id="sMember" style="margin-top:8px"></div>';
     if (t === 'me') h = '<input type="tel" id="sTestPhone" style="margin-top:8px" placeholder="Your cell number for a test text (optional)" value="' + esc(d.testPhone) + '">' +
       '<div class="hint" style="margin-top:6px">The test email goes to ' + esc(D.me) + '.</div>';
@@ -534,6 +812,7 @@
         if (seq !== countSeq || !$('sCount')) return;
         let s = r.total + (r.total === 1 ? ' person' : ' people') + ': ' + r.email + ' by email, ' + r.text + ' by text';
         if (r.unreachable.length) s += '\nNo email or text on file: ' + r.unreachable.join(', ');
+        if (r.others && r.others.length) s += '\nNot on the member list, so call them: ' + r.others.join(', ');
         if (DRAFT.email && r.email > D.emailQuota) s += '\nOnly ' + D.emailQuota + ' more emails can go out today.';
         $('sCount').textContent = s; $('sCount').dataset.summary = s.split('\n')[0];
       }).catch(e => { if ($('sCount')) $('sCount').textContent = e.message; });
@@ -542,13 +821,41 @@
   function applyTemplate(k) {
     const t = TEMPLATES[k], d = DRAFT;
     if ((d.subject || d.body || d.textBody) && !confirm('Replace the current subject and message?')) return;
-    d.subject = t.s; d.body = t.b; d.textBody = t.t || '';
+    d.subject = fillRaffle(t.s); d.body = fillRaffle(t.b); d.textBody = fillRaffle(t.t || '');
     if (t.profile && D.rsvpReady) d.profile = true;
     if (t.noRsvp) d.rsvp = false;
+    if (t.aud) d.aud = t.aud;
     if (k === 'dues') { d.aud = 'dues_unpaid'; d.year = D.dues.year; }
     if (t.flier && !d.flier) { const f = D.fliers.find(x => /raffle/i.test(x.label)); if (f) d.flier = f.code; }
     renderSend();
     if (t.flier && !d.flier) { $('sFlierBox').classList.remove('hidden'); $('sFlierInfo').textContent = 'Now add your flier: tap Upload.'; }
+  }
+  /** Fills the raffle details from Raffle settings into a template; a detail that's blank becomes [brackets] to fill in. */
+  function fillRaffle(s) {
+    const c = cfg();
+    return String(s || '').replace(/\{(raffle|price|tickets|grand|prizes|drawing|place)\}/g, (m, k) => {
+      const v = k === 'raffle' ? c.name : k === 'price' ? money(c.price) : k === 'tickets' ? String(c.tickets) : c[k];
+      return v ? v : '[' + { grand: 'grand prize', prizes: 'other prizes', drawing: 'drawing date and time', place: 'drawing place' }[k] + ']';
+    });
+  }
+  // Plain texts hold 160 characters. One character outside that set (an emoji, a curly quote) makes each
+  // hold only 70. The sheet turns curly quotes, long dashes and "…" into plain ones before sending.
+  const GSM = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
+  const GSM_EXT = '^{}\\[~]|€';
+  function plainText(s) {
+    return String(s).replace(/[‘’‚‛′]/g, '\'').replace(/[“”„‟″]/g, '"')
+      .replace(/[–—―−]/g, '-').replace(/…/g, '...').replace(/[   ]/g, ' ')
+      .replace(/[•●▪·]/g, '-');
+  }
+  function smsSize(txt) {
+    let len = 0; const odd = [];
+    for (const ch of txt) {
+      if (GSM.indexOf(ch) !== -1) len++;
+      else if (GSM_EXT.indexOf(ch) !== -1) len += 2;
+      else if (odd.indexOf(ch) === -1) odd.push(ch);
+    }
+    if (odd.length) return { len: txt.length, segs: txt.length <= 70 ? 1 : Math.ceil(txt.length / 67), odd: odd };
+    return { len: len, segs: len <= 160 ? 1 : Math.ceil(len / 153), odd: odd };
   }
   function preview() {
     const d = DRAFT;
@@ -557,14 +864,17 @@
     const parts = [D.lodgeName + ': ' + (d.subject || (ev ? ev.title : ''))];
     const body = (d.textBody || d.body).replace(/\{first\}/gi, 'John').replace(/\{last\}/gi, 'Smith').trim();
     if (body) parts.push(body);
+    if (d.aud === 'raffle_owes') parts.push('Your raffle tickets: 10. Still owed: $' + (10 * cfg().price).toFixed(2) + '.');
     if (ev) parts.push(ev.title + ', ' + [ev.date, ev.time].filter(Boolean).join(' at ') + (ev.location ? ' - ' + ev.location : ''));
     if (ev && d.rsvp && D.rsvpReady) parts.push('RSVP: ' + D.sampleRsvpLink);
     if (d.flier && D.linkRoot) parts.push('Flier: ' + D.linkRoot + '?f=' + d.flier);
     parts.push('Reply STOP to opt out.');
-    const txt = parts.join('\n');
+    const txt = plainText(parts.join('\n'));
     $('sPreview').textContent = txt;
-    const segs = txt.length <= 160 ? 1 : Math.ceil(txt.length / 153);
-    $('sSeg').textContent = 'Text preview: about ' + txt.length + ' characters (' + segs + ' text' + (segs === 1 ? '' : 's') + ' per member)';
+    const z = smsSize(txt);
+    $('sSeg').innerHTML = esc('Text preview: about ' + z.len + ' characters (' + z.segs + ' text' + (z.segs === 1 ? '' : 's') + ' per member).') +
+      (z.odd.length ? ' <span class="err-text">' + esc(z.odd.slice(0, 6).join(' ')) + (z.odd.length === 1 ? ' is a character' : ' are characters') +
+        ' a plain text can\'t hold, so each text holds only 70 characters instead of 160. Take ' + (z.odd.length === 1 ? 'it' : 'them') + ' out to send fewer texts.</span>' : '');
   }
   function flierPreview() {
     const code = DRAFT.flier, box = $('sFlierBox');
@@ -638,34 +948,65 @@
    * ===================================================================== */
   let RQ = '';
   function renderRaffle() {
-    const rf = D.raffle;
-    let h = '<h2>Raffle</h2>';
+    const rf = D.raffle, c = cfg();
+    let h = '<h2>' + esc(c.name || 'Raffle') + '</h2>' + outboxCard();
     if (rf) h += '<div class="card"><div class="stats">' + stat(rf.out + ' / ' + rf.total, 'tickets handed out') + stat(rf.left, 'tickets left') +
-      stat(money(rf.collected), 'cash collected') + stat(money(rf.owed), 'still owed') + '</div><div class="hint" style="margin-top:8px">Tickets are ' + money(rf.price) + ' each.</div></div>';
+      stat(money(rf.collected), 'cash collected') + stat(money(rf.owed), 'still owed') + '</div><div class="hint" style="margin-top:8px">Tickets are ' +
+      money(rf.price) + ' each.' + (c.drawing ? ' Drawing: ' + esc(c.drawing) + '.' : '') + '</div></div>';
     else h += '<div class="card muted">No raffle sales yet. Recording the first one creates the Raffle Log tab.</div>';
     h += '<div class="grid" style="grid-template-columns:repeat(3,1fr)">' + act('raffle', 'Give tickets', 'rGive') + act('dues', 'Record payment', 'rPay') +
       act('raffle', 'Tickets returned', 'rReturn') + '</div>';
+    h += recentCard();
     if ((rf && rf.people.length) || D.members.length) {
-      h += '<div class="card"><input type="search" id="rSearch" placeholder="Search name, phone or email" value="' + esc(RQ) + '"><div id="rList"></div></div>';
+      h += '<div class="card"><input type="search" id="rSearch" placeholder="Name, phone, email or ticket #" value="' + esc(RQ) + '"><div id="rList"></div></div>';
     }
+    if (rf) h += numbersCard(rf);
+    h += '<div class="btns"><button class="btn" id="rMoney">Count the money</button><button class="btn" id="rSettings">Raffle settings</button></div>';
     $('view').innerHTML = h;
     $('rGive').onclick = () => raffleForm('give');
     $('rPay').onclick = () => raffleForm('pay');
     $('rReturn').onclick = () => raffleForm('return');
+    $('rMoney').onclick = () => moneySheet();
+    $('rSettings').onclick = raffleSettingsForm;
+    wireCards();
     if ($('rSearch')) { $('rSearch').oninput = () => { RQ = $('rSearch').value; drawRaffleList(); }; drawRaffleList(); }
   }
+  /** Which numbers are still on hand, and any number recorded for two people. */
+  function numbersCard(rf) {
+    if (rf.numbered == null) return '';   // data saved on this device before numbers were tracked
+    const loose = rf.out - rf.numbered;
+    let h = '<div class="card"><h3>Ticket numbers</h3>';
+    (rf.conflicts || []).forEach(x => {
+      h += '<div class="note err" style="margin:0 0 10px">' + esc(x.same ? '#' + x.nums + ' was given to ' + x.a + ' twice.' : '#' + x.nums + ' was given to both ' + x.a + ' and ' + x.b + '.') +
+        ' Check the stubs, then fix the Raffle Log tab.</div>';
+    });
+    h += '<div class="kv"><div class="k">' + (loose > 0 ? 'Not recorded with anyone' : 'Not handed out') + '</div><div class="v">' +
+      (rf.onHand.length ? '#' + esc(rangesText(rf.onHand)) : 'None') + '</div>' +
+      '<div class="k">With people</div><div class="v">' + rf.numbered + ' by number' + (loose > 0 ? ', plus ' + loose + ' handed out with no numbers written down' : '') + '</div></div>' +
+      '<div class="hint" style="margin-top:8px">Type a ticket number in the search box to see who has it.</div></div>';
+    return h;
+  }
   function drawRaffleList() {
-    const q = RQ.trim();
+    const q = RQ.trim(), c = cfg();
     const people = D.raffle ? D.raffle.people : [];
+    let h = '';
+    const tm = /^#?\s*(\d{1,7})$/.exec(q);
+    if (tm && D.raffle && Number(tm[1]) >= c.first && Number(tm[1]) <= c.last) {
+      const n = Number(tm[1]), p = ticketHolder(n);
+      h += '<div class="box" style="margin:10px 0 4px">' + (p ? '<b>Ticket #' + n + '</b> is with <a href="#" data-tk="' + esc(p.key) + '">' + esc(p.name) + '</a>.'
+        : '<b>Ticket #' + n + '</b>: ' + (D.raffle.out > (D.raffle.numbered || 0) ? 'no one is recorded as having it. (Some tickets were handed out without numbers.)'
+                                                                                 : 'not handed out yet.')) + '</div>';
+    }
     const list = people.filter(p => {
       const m = p.memberId ? memberById(p.memberId) : null;
       return personMatches(q, p.name + ' ' + (m ? m.email : ''), [p.phone, m && m.phone]);
     });
-    let h = list.map(p => {
+    h += list.map(p => {
       const m = p.memberId ? memberById(p.memberId) : null;
       return '<div class="row" data-k="' + esc(p.key) + '"><div class="main"><div class="name">' + esc(p.name) +
         (p.owes > 0 ? ' <span class="pill bad">owes ' + money(p.owes) + '</span>' : p.out > 0 ? ' <span class="pill ok">paid up</span>' : '') +
-        '</div><div class="sub">' + esc([p.out + ' tickets · paid ' + money(p.paid), q ? p.phone || (m && m.phone) : ''].filter(Boolean).join(' · ')) +
+        '</div><div class="sub">' + esc([p.out + ' tickets · paid ' + money(p.paid), p.held && p.held.length ? '#' + rangesText(p.held) : '',
+                                         q ? p.phone || (m && m.phone) : ''].filter(Boolean).join(' · ')) +
         '</div></div><div class="right">&rsaquo;</div></div>';
     }).join('');
     // While searching, members who have no tickets yet show up too, so anyone can be found and given tickets from here.
@@ -681,18 +1022,21 @@
     }
     $('rList').innerHTML = h || (q ? '<div class="empty">No one matches.</div>' : '<div class="empty">Type a name, phone number or email to find someone.</div>');
     $('rList').querySelectorAll('[data-k]').forEach(r => r.onclick = () => rafflePerson(r.dataset.k));
+    $('rList').querySelectorAll('[data-tk]').forEach(a => a.onclick = e => { e.preventDefault(); rafflePerson(a.dataset.tk); });
     $('rList').querySelectorAll('[data-m]').forEach(r => r.onclick = () => { const m = memberById(r.dataset.m); raffleForm('give', { memberId: m.id, name: fullName(m) }); });
   }
   function rafflePerson(key) {
     const p = D.raffle.people.find(x => x.key === key);
     if (!p) return;
     openSheet(p.name,
-      '<div class="stats">' + stat(p.out, 'tickets out') + stat(money(p.paid), 'paid') + stat(money(Math.max(p.owes, 0)), 'still owes') +
-      (p.phone ? stat(p.phone, 'phone') : '') + '</div>' +
+      '<div class="stats">' + stat(p.out, 'tickets out') + stat(money(p.paid), 'paid') +
+      stat(money(Math.max(p.owes, 0)), p.owes < -0.004 ? 'owes (paid ' + money(-p.owes) + ' extra)' : 'still owes') + (p.phone ? stat(p.phone, 'phone') : '') + '</div>' +
+      (p.held && p.held.length ? '<div class="box">Ticket numbers: #' + esc(rangesText(p.held)) +
+        (p.heldCount < p.out ? ' (and ' + (p.out - p.heldCount) + ' with no numbers written down)' : '') + '</div>' : '') +
       '<div class="btns"><button class="btn primary" id="pGive">Give more</button><button class="btn green" id="pPay">Record payment</button><button class="btn" id="pRet">Returned</button></div>' +
       (p.phone ? '<div class="btns"><a class="btn sm" href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Call</a><a class="btn sm" href="sms:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Text</a></div>' : '') +
       '<h3 style="margin-top:16px">History</h3>' + p.entries.slice().reverse().map(e => '<div class="row" style="cursor:default"><div class="main"><div class="name">' +
-        esc(e.action) + (e.tickets ? ' ' + Math.abs(e.tickets) + ' tickets' : '') + (e.cash ? ' · ' + money2(e.cash) : '') + '</div><div class="sub">' +
+        esc(e.action) + (e.tickets ? ' ' + Math.abs(e.tickets) + ' tickets' : '') + (e.cash ? ' · ' + money2(e.cash) + (e.method ? ' ' + e.method.toLowerCase() : '') : '') + '</div><div class="sub">' +
         esc([e.when, e.nums ? '#' + e.nums : '', e.note, e.by ? 'by ' + e.by : ''].filter(Boolean).join(' · ')) + '</div></div></div>').join(''));
     const who = { memberId: p.memberId, name: p.name, phone: p.phone, owes: p.owes };
     $('pGive').onclick = () => raffleForm('give', who);
@@ -701,19 +1045,23 @@
   }
   function raffleForm(action, who) {
     who = who || {};
+    const c = cfg(), price = c.price;
     const titles = { give: 'Give raffle tickets', pay: 'Record a raffle payment', return: 'Tickets returned' };
-    const price = D.raffle ? D.raffle.price : 20;
     let h = '<div class="seg" id="fAct"><button data-a="give">Give tickets</button><button data-a="pay">Payment</button><button data-a="return">Returned</button></div>' +
       '<label class="f">Who</label><div id="fWho"></div><div id="fOtherPhone" class="hidden"><label class="f">Their phone <span class="hint">(optional)</span></label><input type="tel" id="fPhone"></div>' +
-      '<div id="fTicketsWrap"><label class="f">How many tickets</label><div class="two"><input type="number" id="fTickets" inputmode="numeric" min="1" max="500">' +
-      '<div class="chips" id="fQuick" style="flex:none;align-self:center">' + [5, 10, 20].map(n => '<span class="chip" data-n="' + n + '">' + n + '</span>').join('') + '</div></div></div>' +
-      '<div id="fNumsWrap"><label class="f">Ticket numbers <span class="hint">(e.g. 101-120)</span></label><input type="text" id="fNums" autocomplete="off"></div>' +
+      '<div id="fTicketsWrap"><label class="f">How many tickets</label><div class="two"><input type="number" id="fTickets" inputmode="numeric" min="1" max="' + c.tickets + '">' +
+      '<div class="chips" id="fQuick" style="flex:none;align-self:center">' + [5, 10, 20].map(n => '<span class="chip" data-n="' + n + '">' + n + '</span>').join('') + '</div></div>' +
+      '<div class="hint" id="fLeft" style="margin-top:4px"></div></div>' +
+      '<div id="fNumsWrap"><label class="f">Ticket numbers <span class="hint">(e.g. ' + c.first + '-' + (c.first + 9) + ', ' + (c.first + 14) + ')</span></label>' +
+      '<input type="text" id="fNums" autocomplete="off"><div class="hint" id="fNumsHint" style="margin-top:4px"></div></div>' +
       '<div id="fCashWrap"><label class="f" id="fCashLabel">Cash paid now <span class="hint">(optional)</span></label><input type="text" id="fCash" inputmode="decimal" placeholder="$0">' +
+      '<div class="chips" id="fMethod" style="margin-top:8px" aria-label="Paid by">' + payMethods().map(m => '<span class="chip' + (m === 'Cash' ? ' on' : '') +
+        '" data-pm="' + esc(m) + '">' + esc(m) + '</span>').join('') + '</div>' +
       '<div class="hint" id="fCashHint" style="margin-top:4px"></div></div>' +
       '<label class="f">Note <span class="hint">(optional)</span></label><input type="text" id="fNote" maxlength="200" placeholder="e.g. mailed, check #1234">' +
       '<div class="btns"><button class="btn primary wide" id="fSave">Save</button></div><div id="fMsg" class="note hidden"></div>';
     openSheet(titles[action], h);
-    let other = '', picked = null;
+    let other = '', picked = null, method = 'Cash', autoCount = false;
     const picker = memberPicker($('fWho'), { allowOther: true, selected: who.memberId || '',
       onPick: (m, name, chosen) => { picked = m; other = m || !chosen ? '' : (name || ''); $('fOtherPhone').classList.toggle('hidden', !!m || !chosen); hint(); } });
     picked = picker.get();
@@ -721,17 +1069,37 @@
       const inp = $('fWho').querySelector('input'); inp.value = who.name; other = who.name;
       if (who.phone) { $('fPhone').value = who.phone; $('fOtherPhone').classList.remove('hidden'); }
     }
-    function personOwes() {
+    function person() {
       const key = picked ? picked.id : other.toLowerCase();
-      const p = D.raffle && D.raffle.people.find(x => x.key === key);
-      return p ? p : null;
+      return key && D.raffle ? D.raffle.people.find(x => x.key === key) || null : null;
     }
+    function nums() { try { return { list: parseNums($('fNums').value, c.first, c.last) }; } catch (e) { return { error: e.message }; } }
     function hint() {
-      const p = personOwes(), t = Number($('fTickets').value) || 0;
+      const p = person(), t = Number($('fTickets').value) || 0;
       let s = '';
       if (action === 'give' && t) s = t + ' tickets = ' + money(t * price) + '.';
       if (p) s += (s ? ' ' : '') + 'Before this: ' + p.out + ' tickets out, owes ' + money(Math.max(p.owes, 0)) + '.';
       $('fCashHint').textContent = s;
+      let left = '';
+      if (action === 'give' && D.raffle) left = D.raffle.left + ' of ' + D.raffle.total + ' tickets left.';
+      if (action === 'return' && (picked || other)) {
+        left = p && p.out > 0 ? p.name + ' has ' + p.out + ' out' + (p.held && p.held.length ? ' (#' + rangesText(p.held) + ')' : '') + '.'
+          : (picked ? fullName(picked) : other) + ' has no tickets out.';
+      }
+      $('fLeft').textContent = left;
+      const n = nums(), nh = $('fNumsHint');
+      let msg = '', bad = false;
+      if (n.error) { msg = n.error; bad = true; }
+      else if (n.list === null) msg = 'Saved as a note, since it isn\'t ticket numbers.';
+      else if (n.list.length) {
+        msg = '#' + listText(n.list) + ' = ' + n.list.length + ' ticket' + (n.list.length === 1 ? '' : 's') + '.';
+        const holders = n.list.map(x => ticketHolder(x)).filter(Boolean);
+        if (action === 'give' && holders.length) {
+          msg += ' Already with ' + Array.from(new Set(holders.map(x => x.name))).join(' and ') + ': #' + listText(n.list.filter(x => ticketHolder(x))) + '.'; bad = true;
+        }
+        if (t && t !== n.list.length) { msg += ' That doesn\'t match How many (' + t + ').'; bad = true; }
+      }
+      nh.textContent = msg; nh.className = 'hint' + (bad ? ' err-text' : '');
       if (action === 'pay' && p && p.owes > 0 && !$('fCash').value) $('fCash').value = String(p.owes);
     }
     function setAction(a) {
@@ -744,22 +1112,74 @@
       hint();
     }
     $('fAct').querySelectorAll('button').forEach(b => b.onclick = () => setAction(b.dataset.a));
-    $('fQuick').querySelectorAll('[data-n]').forEach(c => c.onclick = () => { $('fTickets').value = c.dataset.n; hint(); });
-    $('fTickets').oninput = hint;
+    $('fQuick').querySelectorAll('[data-n]').forEach(ch => ch.onclick = () => { $('fTickets').value = ch.dataset.n; autoCount = false; hint(); });
+    $('fMethod').querySelectorAll('[data-pm]').forEach(ch => ch.onclick = () => {
+      method = ch.dataset.pm; $('fMethod').querySelectorAll('[data-pm]').forEach(x => x.classList.toggle('on', x === ch));
+    });
+    $('fTickets').oninput = () => { autoCount = false; hint(); };
+    // Typing the numbers fills in How many.
+    $('fNums').oninput = () => {
+      const n = nums();
+      if (n.list && n.list.length && (!$('fTickets').value || autoCount)) { $('fTickets').value = n.list.length; autoCount = true; }
+      hint();
+    };
     setAction(action);
     if (action === 'pay' && who.owes > 0) $('fCash').value = String(who.owes);
     $('fSave').onclick = () => {
       const pp = picked || picker.get();
-      const p = { action: action, memberId: pp ? pp.id : '', name: pp ? '' : other, phone: pp ? '' : $('fPhone').value,
-                  tickets: action === 'pay' ? '' : $('fTickets').value, nums: action === 'give' ? $('fNums').value : '',
-                  cash: action === 'return' ? '' : $('fCash').value, note: $('fNote').value };
       if (!pp && !other) return note($('fMsg'), 'err', 'Pick a member from the list, or type a name and tap "Use this name".');
-      const btn = $('fSave'); working(btn, true, 'Saving…');
-      api('raffle', { p: p }).then(r => {
-        D.raffle = r.raffle;
-        toast(r.name + ': ' + r.out + ' tickets, ' + (r.owes > 0 ? 'owes ' + money(r.owes) : 'paid up'));
-        closeSheet(); render(); load(true);
-      }).catch(e => { working(btn, false); note($('fMsg'), 'err', e.message); });
+      const n = nums();
+      if (action !== 'pay' && n.error) return note($('fMsg'), 'err', n.error);
+      const t = action === 'pay' ? 0 : (Number($('fTickets').value) || (n.list || []).length);
+      const cash = action === 'return' ? 0 : Number(String($('fCash').value).replace(/[$,\s]/g, '')) || 0;
+      const per = person(), whoName = pp ? fullName(pp) : other;
+      if (action === 'return' && t > (per ? per.out : 0)) {
+        return note($('fMsg'), 'err', per && per.out > 0 ? whoName + ' only has ' + per.out + ' ticket' + (per.out === 1 ? '' : 's') + ' out.' : whoName + ' has no tickets out.');
+      }
+      if (action === 'give' && D.raffle && t > D.raffle.left) return note($('fMsg'), 'err', 'Only ' + D.raffle.left + ' tickets are left.');
+      const owes = per ? Math.max(per.owes, 0) : 0, due = owes + (action === 'give' ? t * price : 0);
+      if (cash > due + 0.004 && !confirm('That\'s ' + money(cash - due) + ' more than ' + whoName + ' owes' + (action === 'give' ? ', counting these tickets' : '') +
+                                         '. Save it anyway?')) return;
+      const p = { action: action, memberId: pp ? pp.id : '', name: pp ? '' : other, phone: pp ? '' : $('fPhone').value,
+                  tickets: action === 'pay' ? '' : String(t || ''), nums: action === 'pay' ? '' : $('fNums').value,
+                  cash: action === 'return' ? '' : $('fCash').value, method: cash ? method : '', note: $('fNote').value, cid: newCid() };
+      const label = 'Raffle: ' + whoName + ', ' + (action === 'pay' ? 'paid ' + money2(cash)
+        : (action === 'give' ? 'gave ' : 'returned ') + t + ' ticket' + (t === 1 ? '' : 's') + (cash ? ' + ' + money2(cash) : ''));
+      submit('raffle', { p: p }, label, $('fSave'), $('fMsg')).then(o => {
+        closeSheet();
+        if (o.queued) { softRender(); queuedToast(); return; }
+        const r = o.result;
+        D.raffle = r.raffle; remember(r.undo, label);
+        render(); load(true);
+        toast(r.name + ': ' + r.out + ' tickets, ' + (r.owes > 0 ? 'owes ' + money(r.owes) : 'paid up'), false, undoAction(r.undo));
+      }).catch(() => {});
+    };
+  }
+  function raffleSettingsForm() {
+    const c = cfg();
+    const f = (id, label, val, hintText, type) => '<label class="f">' + label + (hintText ? ' <span class="hint">' + hintText + '</span>' : '') + '</label>' +
+      '<input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(val) + '"' + (type === 'number' ? ' inputmode="numeric"' : '') + '>';
+    const h = f('cName', 'Raffle name', c.name, '') +
+      '<div class="two"><div>' + f('cPrice', 'Ticket price', money(c.price), '', 'text') + '</div><div>' + f('cTickets', 'Tickets printed', c.tickets, '', 'number') + '</div></div>' +
+      f('cFirst', 'First ticket number', c.first, '(usually 1)', 'number') +
+      f('cGrand', 'Grand prize', c.grand, '(e.g. $2,000)') + f('cPrizes', 'Other prizes', c.prizes, '(e.g. $1,500, $500, and four $250 prizes)') +
+      f('cDrawing', 'Drawing date and time', c.drawing, '(e.g. Thursday, March 4, 2027 at 7:00 PM)') + f('cPlace', 'Drawing place', c.place, '') +
+      '<div class="hint" style="margin-top:10px">The raffle message templates use these. The price and ticket count also decide what everyone owes and how many are left.</div>' +
+      '<div class="box">Starting a new raffle? First rename the Raffle Log tab in the spreadsheet (for example "Raffle Log 2027"). The next entry here starts a fresh log.</div>' +
+      '<div class="btns"><button class="btn primary wide" id="cSave">Save</button></div><div id="cMsg" class="note hidden"></div>' +
+      (c.changedBy ? '<div class="hint" style="margin-top:8px">Last changed by ' + esc(c.changedBy) + ' (' + esc(c.changed) + ').</div>' : '');
+    openSheet('Raffle settings', h);
+    $('cSave').onclick = () => {
+      const s = { name: $('cName').value, price: $('cPrice').value, tickets: $('cTickets').value, first: $('cFirst').value, grand: $('cGrand').value,
+                  prizes: $('cPrizes').value, drawing: $('cDrawing').value, place: $('cPlace').value };
+      const newPrice = Number(String(s.price).replace(/[$,\s]/g, ''));
+      if (newPrice !== c.price && D.raffle && D.raffle.out &&
+          !confirm('Change the price to ' + money(newPrice) + '? What everyone owes for the ' + D.raffle.out + ' tickets already handed out is worked out again at the new price.')) return;
+      const btn = $('cSave'); working(btn, true, 'Saving…');
+      api('raffleSettings', { s: s }).then(r => {
+        D.raffleCfg = r.cfg; if (r.raffle) D.raffle = r.raffle; cacheSave(D);
+        closeSheet(); render(); toast('Raffle settings saved.'); load(true);
+      }).catch(e => { working(btn, false); note($('cMsg'), 'err', e.message); });
     };
   }
 
@@ -782,15 +1202,13 @@
   }
   function owesDues(m) { const d = D.dues.byMember[m.id]; return d && d.balance > 0 ? d.balance : 0; }
   function drawMembers() {
-    const q = MQ.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+    const q = MQ.trim();
     const list = D.members.filter(m => {
       if (MFILTER === 'owes' && !owesDues(m)) return false;
       if (MFILTER === 'notext' && (m.textOk || m.status === 'Inactive')) return false;
       if (MFILTER === 'unreach' && (m.status === 'Inactive' || (m.email && m.emailOk) || (m.phone && m.textOk))) return false;
       if (MFILTER === 'inactive' && m.status !== 'Inactive') return false;
-      if (!q) return true;
-      return (fullName(m) + ' ' + m.email + ' ' + m.groups + ' ' + m.id).toLowerCase().indexOf(q) !== -1 ||
-        (qd.length >= 3 && m.phone.replace(/\D/g, '').indexOf(qd) !== -1);
+      return personMatches(q, memberSearchText(m) + ' ' + m.groups, [m.phone]);   // same search as the raffle tab
     });
     $('mList').innerHTML = list.map(m => {
       const o = owesDues(m);
@@ -823,7 +1241,8 @@
       (d ? (d.balance > 0 ? '<b style="color:var(--bad)">Owes ' + money2(d.balance) + '</b> (paid ' + money2(d.paid) + ' of ' + money2(d.due) + ')' : '<b style="color:var(--ok)">Paid in full</b> (' + money2(d.paid) + ')')
          : '<span class="muted">No ' + esc(D.dues.year) + ' dues row.</span>') +
       '<div class="btns"><button class="btn sm" id="dRec">Record a dues payment</button></div></div>';
-    h += '<div class="card"><h3>Raffle</h3>' + (rp ? esc(rp.out + ' tickets, paid ' + money(rp.paid)) + (rp.owes > 0 ? ', <b style="color:var(--bad)">owes ' + money(rp.owes) + '</b>' : '') : '<span class="muted">No tickets yet.</span>') +
+    h += '<div class="card"><h3>Raffle</h3>' + (rp ? esc(rp.out + ' tickets, paid ' + money(rp.paid)) + (rp.owes > 0 ? ', <b style="color:var(--bad)">owes ' + money(rp.owes) + '</b>' : '') +
+        (rp.held && rp.held.length ? '<div class="hint">Ticket #' + esc(rangesText(rp.held)) + '</div>' : '') : '<span class="muted">No tickets yet.</span>') +
       '<div class="btns"><button class="btn sm" id="dGive">Give tickets</button>' + (rp ? '<button class="btn sm" id="dRPay">Raffle payment</button>' : '') + '</div></div>';
     h += '<div class="btns"><button class="btn primary" id="dMsg">Send a message</button><button class="btn" id="dEdit">Edit</button></div>';
     openSheet(fullName(m), h);
@@ -874,7 +1293,7 @@
     const h = '<label class="f" style="margin-top:4px">Member</label><div id="pWho"></div>' +
       '<div class="two"><div><label class="f">Dues year</label><select id="pYear">' + opts(D.dues.years.map(y => ({ value: y, label: y })), null, D.dues.year) + '</select></div>' +
       '<div><label class="f">Amount</label><input type="text" id="pAmt" inputmode="decimal" placeholder="$0"></div></div><div class="hint" id="pHint" style="margin-top:4px"></div>' +
-      '<div class="two"><div><label class="f">Paid by</label><select id="pMethod">' + opts(['Cash', 'Check', 'Venmo', 'PayPal', 'Card', 'Other'].map(x => ({ value: x, label: x })), null, 'Cash') + '</select></div>' +
+      '<div class="two"><div><label class="f">Paid by</label><select id="pMethod">' + opts(payMethods().map(x => ({ value: x, label: x })), null, 'Cash') + '</select></div>' +
       '<div><label class="f">Date</label><input type="date" id="pDate" value="' + ymd + '"></div></div>' +
       '<label class="f">Notes <span class="hint">(optional, e.g. check #)</span></label><input type="text" id="pNotes">' +
       '<div class="btns"><button class="btn green wide" id="pSave">Record payment</button></div><div id="pMsg" class="note hidden"></div>';
@@ -890,10 +1309,20 @@
     $('pYear').onchange = hint;
     $('pSave').onclick = () => {
       if (!picked) return note($('pMsg'), 'err', 'Pick a member.');
-      const btn = $('pSave'); working(btn, true, 'Saving…');
-      api('dues', { p: { memberId: picked.id, year: $('pYear').value, amount: $('pAmt').value, method: $('pMethod').value, date: $('pDate').value, notes: $('pNotes').value } })
-        .then(r => { toast(r.name + ': ' + (r.balance > 0 ? 'still owes ' + money2(r.balance) : 'paid in full') + '.'); closeSheet(); load(true); })
-        .catch(e => { working(btn, false); note($('pMsg'), 'err', e.message); });
+      const amt = Number(String($('pAmt').value).replace(/[$,\s]/g, '')) || 0;
+      if (!(amt > 0)) return note($('pMsg'), 'err', 'Enter the amount paid.');
+      const d = $('pYear').value === D.dues.year ? D.dues.byMember[picked.id] : null;
+      if (d && amt > Math.max(d.balance, 0) + 0.004 &&
+          !confirm('That\'s ' + money2(amt - Math.max(d.balance, 0)) + ' more than ' + fullName(picked) + ' owes for ' + D.dues.year + '. Save it anyway?')) return;
+      const label = 'Dues: ' + fullName(picked) + ', ' + money2(amt) + ' ' + $('pMethod').value.toLowerCase();
+      submit('dues', { p: { memberId: picked.id, year: $('pYear').value, amount: $('pAmt').value, method: $('pMethod').value, date: $('pDate').value,
+                            notes: $('pNotes').value, cid: newCid() } }, label, $('pSave'), $('pMsg')).then(o => {
+        closeSheet();
+        if (o.queued) { softRender(); queuedToast(); return; }
+        const r = o.result;
+        remember(r.undo, label); softRender(); load(true);
+        toast(r.name + ': ' + (r.balance > 0 ? 'still owes ' + money2(r.balance) : 'paid in full') + '.', false, undoAction(r.undo));
+      }).catch(() => {});
     };
   }
 
@@ -958,7 +1387,9 @@
       '<details><summary>No (' + ev.no.length + ')</summary><div class="list-names">' + names(ev.no) + '</div></details>' +
       '<details><summary>No reply (' + ev.noReply.length + ')</summary><div class="list-names">' + names(ev.noReply) + '</div></details>' +
       '<details' + (ev.checkedIn.length ? ' open' : '') + '><summary>Checked in (' + ev.checkedIn.length + ')</summary><div class="list-names">' +
-      (ev.checkedIn.map(x => esc(x.name) + ' <span class="hint">' + esc(x.when + ' · ' + x.method) + '</span>').join('<br>') || '<span class="muted">No one yet</span>') + '</div></details>';
+      (ev.checkedIn.map(x => '<div style="display:flex;align-items:center;gap:8px;padding:2px 0"><div style="flex:1">' + esc(x.name) + ' <span class="hint">' +
+        esc(x.when + ' · ' + x.method) + '</span></div><button class="btn sm" data-unchk="' + esc(x.id) + '" data-name="' + esc(x.name) + '">Remove</button></div>').join('') ||
+       '<span class="muted">No one yet</span>') + '</div></details>';
     $('shTitle').textContent = ev.title; $('shBody').innerHTML = h;
     if ($('xAnn')) $('xAnn').onclick = () => sendTo({ event: ev.id, subject: ev.title, body: TEMPLATES.event.b, rsvp: D.rsvpReady });
     if ($('xRem')) $('xRem').onclick = () => sendTo({ aud: 'event_noreply', ev: ev.id, event: ev.id, subject: 'Reminder: ' + ev.title, body: TEMPLATES.reminder.b, rsvp: D.rsvpReady });
@@ -980,21 +1411,40 @@
     };
     $('xInSave').onclick = () => {
       if (!pick) return toast('Pick a member first.', true);
-      const btn = $('xInSave'); working(btn, true, 'Checking in…');
-      api('checkin', { eventId: ev.id, memberId: pick.id }).then(r => {
-        toast(r.already ? r.name + ' was already checked in.' : r.name + ' is checked in.'); drawEvent(r.event); load(true);
-      }).catch(e => { working(btn, false); toast(e.message, true); });
+      const who = pick, label = 'Check in ' + fullName(who) + ' at ' + ev.title;
+      submit('checkin', { eventId: ev.id, memberId: who.id }, label, $('xInSave')).then(o => {
+        if (o.queued) { closeSheet(); softRender(); queuedToast(); return; }
+        const r = o.result;
+        drawEvent(r.event); load(true);
+        toast(r.already ? r.name + ' was already checked in.' : r.name + ' is checked in.', false,
+              r.already ? null : { label: 'Undo', fn: () => uncheckin(ev.id, who.id, r.name, false) });
+      }).catch(() => {});
     };
+    $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true));
+  }
+  function uncheckin(eventId, memberId, name, ask) {
+    if (ask && !confirm('Take ' + name + '\'s check-in off this event?')) return;
+    api('uncheckin', { eventId: eventId, memberId: memberId }).then(r => {
+      toast(r.removed ? name + '\'s check-in was removed.' : name + ' wasn\'t checked in.');
+      if (!$('sheet').classList.contains('hidden') && $('xInSave') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
+      load(true);
+    }).catch(e => toast(e.message, true));
   }
 
   /* ---------- start ---------- */
   $('hTitle').textContent = LODGE;
   $('reload').onclick = () => load(!!D);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - loadedAt > 30000 && $('sheet').classList.contains('hidden')) load(true); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !D) return;
+    if (Date.now() - loadedAt > 30000 && $('sheet').classList.contains('hidden')) load(true); else flushOutbox();
+  });
+  // Entries saved with no signal go out as soon as the phone is back online (and every half minute until then).
+  window.addEventListener('online', () => { if (D) load(true); });
+  setInterval(() => { if (D && !document.hidden && outboxItems().some(x => !x.error)) flushOutbox(); }, 30000);
   if (BOOT_ERROR || !KEY) { renderTabs(); $('view').innerHTML = '<div class="card note err">' + esc(BOOT_ERROR || 'Missing key.') + '</div>'; }
   else {
     const c = cacheLoad();
-    if (c) { D = c.d; showHeader(D); render(); load(true); } else load(false);
+    if (c) { D = c.d; loadedAt = c.at || 0; showHeader(D); render(); load(true); } else load(false);
   }
 </script>
 <script>
