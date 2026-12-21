@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "971cba483046"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "dcf44ea182de"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -115,6 +115,9 @@
     details { margin-top:8px; }
     details summary { cursor:pointer; font-weight:700; color:var(--navy); padding:6px 0; }
     .list-names { font-size:14px; line-height:1.6; }
+    .rs-name { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; text-align:left; cursor:pointer;
+               text-decoration:underline dotted #9aa4b8; text-underline-offset:3px; }
+    .rs-name:hover { color:var(--navy); }
     .qr { display:flex; justify-content:center; padding:10px; background:#fff; }
     .qr img, .qr canvas { width:min(78vw, 320px); height:auto; }
     #backdrop { position:fixed; inset:0; background:rgba(10,20,40,.45); z-index:40; }
@@ -335,6 +338,7 @@
       forget(id);
       if (r.raffle) D.raffle = r.raffle;
       toast('Undone: ' + r.label); render(); load(true);
+      if (r.event && !$('sheet').classList.contains('hidden') && $('xIn') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
     }).catch(e => {
       if (!e.transient && /anymore|isn't in|changed/.test(e.message)) { forget(id); softRender(); }
       toast(e.message, true);
@@ -1372,16 +1376,29 @@
     api('event', { id: id }).then(drawEvent).catch(err => { $('shBody').innerHTML = '<div class="note err">' + esc(err.message) + '</div>'; });
   }
   function drawEvent(ev) {
-    const names = list => list.map(x => esc(x.name) + (x.guests ? ' <span class="hint">+' + x.guests + '</span>' : '') +
-      (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '')).join('<br>') || '<span class="muted">None</span>';
+    // Before the event, a name can be tapped to change that member's RSVP (they emailed or called instead).
+    const canSet = !ev.past;
+    const who = x => (canSet && x.id ? '<button type="button" class="rs-name" data-rs="' + esc(x.id) + '">' + esc(x.name) + '</button>' : esc(x.name));
+    const names = list => list.map(x => who(x) + (x.guests ? ' <span class="hint">+' + x.guests + '</span>' : '') +
+      (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '') +
+      (x.setBy ? ' <span class="hint">(set by ' + esc(x.setBy.split('@')[0]) + ')</span>' : '')).join('<br>') || '<span class="muted">None</span>';
     const heads = ev.yes.reduce((n, x) => n + 1 + x.guests, 0);
     let h = '<div class="muted">' + esc(ev.line) + '</div>' + (ev.details ? '<div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(ev.details) + '</div>' : '') +
       '<div class="stats" style="margin-top:12px">' + stat(ev.yes.length + (heads > ev.yes.length ? ' (' + heads + ')' : ''), 'yes (with guests)') + stat(ev.maybe.length, 'maybe') +
       stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
       '<div class="btns">' + (!ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
+      (canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '') +
       '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button></div>' +
       '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
       '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' +
+      (canSet ? '<div id="xRsBox" class="hidden" style="margin-top:12px"><div id="xRsPick"></div><div id="xRsForm" class="hidden">' +
+        '<div class="seg" id="xRsResp" style="margin-top:10px"><button type="button" data-r="Yes">Yes</button><button type="button" data-r="Maybe">Maybe</button><button type="button" data-r="No">No</button></div>' +
+        '<div id="xRsGuestsBox"><label class="f">Guests they\'re bringing</label><input type="number" id="xRsGuests" min="0" max="10" step="1" inputmode="numeric" value="0"></div>' +
+        '<label class="f">Comment <span class="hint">(optional, e.g. "emailed me 12/20")</span></label><input type="text" id="xRsNote" maxlength="300">' +
+        '<div class="hint" style="margin-top:4px">The member sees this comment if they open their RSVP link, and can still change their answer there.</div>' +
+        '<div class="btns"><button class="btn green" id="xRsSave">Save RSVP</button><button class="btn danger hidden" id="xRsClear">Clear (back to no reply)</button></div>' +
+        '<div id="xRsMsg" class="note hidden"></div></div></div>' : '') +
+      (canSet ? '<div class="hint" style="margin-top:12px">Tap a name to change that member\'s RSVP.</div>' : '') +
       '<details open><summary>Yes (' + ev.yes.length + ')</summary><div class="list-names">' + names(ev.yes) + '</div></details>' +
       '<details><summary>Maybe (' + ev.maybe.length + ')</summary><div class="list-names">' + names(ev.maybe) + '</div></details>' +
       '<details><summary>No (' + ev.no.length + ')</summary><div class="list-names">' + names(ev.no) + '</div></details>' +
@@ -1396,7 +1413,7 @@
     $('xQr').onclick = () => {
       const box = $('xQrBox');
       if (!ev.checkinUrl) { toast('The web app URL isn\'t in Settings yet.', true); return; }
-      box.classList.toggle('hidden'); $('xInBox').classList.add('hidden');
+      box.classList.toggle('hidden'); $('xInBox').classList.add('hidden'); if ($('xRsBox')) $('xRsBox').classList.add('hidden');
       if (!box.classList.contains('hidden')) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       if (!box.classList.contains('hidden') && !$('xQrCode').childNodes.length) {
         if (window.QRCode) new QRCode($('xQrCode'), { text: ev.checkinUrl, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
@@ -1405,7 +1422,7 @@
     };
     let pick = null;
     $('xIn').onclick = () => {
-      $('xInBox').classList.toggle('hidden'); $('xQrBox').classList.add('hidden');
+      $('xInBox').classList.toggle('hidden'); $('xQrBox').classList.add('hidden'); if ($('xRsBox')) $('xRsBox').classList.add('hidden');
       if (!$('xInPick').childNodes.length) memberPicker($('xInPick'), { onPick: m => { pick = m; } });
       if (!$('xInBox').classList.contains('hidden')) { $('xInBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); const q = $('xInPick').querySelector('input'); if (q) q.focus(); }
     };
@@ -1421,6 +1438,58 @@
       }).catch(() => {});
     };
     $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true));
+    if (canSet) wireSetRsvp(ev);
+  }
+  /** "Set someone's RSVP": a board member records an answer that came by email, phone or in person. */
+  function wireSetRsvp(ev) {
+    const cur = {};
+    [['Yes', ev.yes], ['Maybe', ev.maybe], ['No', ev.no]].forEach(([r, l]) => l.forEach(x => {
+      if (x.id) cur[x.id] = { response: r, guests: x.guests, comment: x.comment };
+    }));
+    let rsWho = null, rsResp = '';
+    const setResp = r => {
+      rsResp = r;
+      $('xRsResp').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+      $('xRsGuestsBox').classList.toggle('hidden', r !== 'Yes');
+    };
+    const fill = m => {
+      rsWho = m || null;
+      $('xRsForm').classList.toggle('hidden', !rsWho);
+      $('xRsMsg').classList.add('hidden');
+      if (!rsWho) return;
+      const c = cur[rsWho.id];
+      setResp(c ? c.response : '');
+      $('xRsGuests').value = c ? c.guests : 0;
+      $('xRsNote').value = c ? c.comment : '';
+      $('xRsClear').classList.toggle('hidden', !c);
+    };
+    const open = id => {
+      $('xRsBox').classList.remove('hidden'); $('xQrBox').classList.add('hidden'); $('xInBox').classList.add('hidden');
+      const m = id ? memberById(id) : null;
+      memberPicker($('xRsPick'), { selected: m ? m.id : null, onPick: fill });
+      fill(m);
+      $('xRsBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (!m) { const q = $('xRsPick').querySelector('input'); if (q) q.focus(); }
+    };
+    $('xRs').onclick = () => { if ($('xRsBox').classList.contains('hidden')) open(null); else $('xRsBox').classList.add('hidden'); };
+    $('shBody').querySelectorAll('[data-rs]').forEach(b => b.onclick = () => open(b.dataset.rs));
+    $('xRsResp').querySelectorAll('button').forEach(b => b.onclick = () => setResp(b.dataset.r));
+    const save = clear => {
+      if (!rsWho) return toast('Pick a member first.', true);
+      if (!clear && !rsResp) return note($('xRsMsg'), 'err', 'Pick Yes, Maybe or No.');
+      const m = rsWho, resp = clear ? '' : rsResp;
+      const label = (resp ? 'RSVP ' + resp : 'RSVP cleared') + ': ' + fullName(m) + ', ' + ev.title;
+      submit('setRsvp', { eventId: ev.id, memberId: m.id, response: resp, guests: resp === 'Yes' ? $('xRsGuests').value : 0,
+                          comment: resp ? $('xRsNote').value : '', cid: newCid() },
+             label, clear ? $('xRsClear') : $('xRsSave'), $('xRsMsg')).then(o => {
+        if (o.queued) { closeSheet(); softRender(); queuedToast(); return; }
+        const r = o.result;
+        remember(r.undo, label); drawEvent(r.event); load(true);
+        toast(r.response ? r.name + ' is marked ' + r.response + '.' : r.name + ' is back to no reply.', false, undoAction(r.undo));
+      }).catch(() => {});
+    };
+    $('xRsSave').onclick = () => save(false);
+    $('xRsClear').onclick = () => { if (rsWho && confirm('Clear ' + fullName(rsWho) + '\'s RSVP? They go back to "no reply".')) save(true); };
   }
   function uncheckin(eventId, memberId, name, ask) {
     if (ask && !confirm('Take ' + name + '\'s check-in off this event?')) return;
