@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "dcf44ea182de"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "2e95c5173508"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -338,7 +338,7 @@
       forget(id);
       if (r.raffle) D.raffle = r.raffle;
       toast('Undone: ' + r.label); render(); load(true);
-      if (r.event && !$('sheet').classList.contains('hidden') && $('xIn') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
+      if (r.event && !$('sheet').classList.contains('hidden') && $('xEdit') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
     }).catch(e => {
       if (!e.transient && /anymore|isn't in|changed/.test(e.message)) { forget(id); softRender(); }
       toast(e.message, true);
@@ -608,9 +608,10 @@
 
     const up = D.events.filter(e => e.upcoming).reverse();
     h += '<div class="card"><h3>Upcoming events</h3>' + (up.length ? up.map(e =>
-      '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today ? ' <span class="pill gold">Today</span>' : '') +
-      '</div><div class="sub">' + esc([e.date, e.time].filter(Boolean).join(' at ')) + '</div></div><div class="right"><b>' + e.yes + '</b> yes' +
-      (e.heads > e.yes ? ' (' + e.heads + ')' : '') + '<div class="sub">' + e.noReply + ' no reply</div></div></div>').join('')
+      '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today && !e.cancelled ? ' <span class="pill gold">Today</span>' : '') +
+      '</div><div class="sub">' + esc([e.date, e.time].filter(Boolean).join(' at ')) + '</div></div><div class="right">' +
+      (e.cancelled ? '<span class="pill bad">Cancelled</span>' : '<b>' + e.yes + '</b> yes' +
+      (e.heads > e.yes ? ' (' + e.heads + ')' : '') + '<div class="sub">' + e.noReply + ' no reply</div>') + '</div></div>').join('')
       : '<div class="muted small">No upcoming events. <a href="#" id="hNewEv">Create one</a></div>') + '</div>';
 
     h += '<div class="card"><h3>Members</h3><div class="stats">' + stat(c.current, 'current members') + stat(c.email, 'can be emailed') +
@@ -696,6 +697,7 @@
     reminder: { n: 'RSVP reminder', s: 'Reminder: please RSVP', b: 'Hello {first},\n\nWe haven\'t heard from you yet. Please take a second to RSVP using the buttons below.\n\nThank you!' },
     update: { n: 'Update your info', s: 'Please confirm your contact information', profile: true,
               b: 'Hello {first},\n\nWe\'re updating our member records. Please tap the "Update my info" button below to confirm your email and cell number, and to choose whether you\'d like to receive lodge text messages.\n\nIt only takes a minute. Thank you!\n\nFraternally,\nThe Secretary' },
+    changed: { n: 'Event changed', s: 'CHANGE: ', b: 'Hello {first},\n\nPlease note that the details for the event below have changed. [What changed.]\n\nThe updated date, time and place are below. If your plans have changed, please update your RSVP. If you added this event to your calendar, please change it there too.\n\nFraternally,\nThe Secretary' },
     cancelled: { n: 'Cancelled', s: 'CANCELLED: ', noRsvp: true, b: 'Hello {first},\n\nPlease note that the event below has been cancelled. [Reason, or the new date if it has been rescheduled.]\n\nWe apologize for any inconvenience.\n\nFraternally,\nThe Secretary' },
     urgent: { n: 'Urgent notice', s: 'URGENT: ', b: 'Brothers and Sisters,\n\n[What has happened, and what members need to do.]\n\n[Who to contact with questions.]\n\nFraternally,\nThe Secretary' },
     funeral: { n: 'Funeral / memorial', s: 'In Memoriam: ', noRsvp: true, b: 'Brothers and Sisters,\n\nIt is with deep sadness that we share the passing of [Name], [title / years of service].\n\nServices:\n[Visitation: day, time, place]\n[Funeral: day, time, place]\n[Dress: Class A uniform, etc.]\n\nPlease keep the family in your thoughts and prayers.\n\nFraternally,\nThe Secretary' },
@@ -1335,29 +1337,67 @@
    * ===================================================================== */
   function renderEvents() {
     const up = D.events.filter(e => e.upcoming).reverse(), past = D.events.filter(e => !e.upcoming).slice(0, 8);
-    const row = e => '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today ? ' <span class="pill gold">Today</span>' : '') +
+    const row = e => '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today && !e.cancelled ? ' <span class="pill gold">Today</span>' : '') +
       '</div><div class="sub">' + esc([e.date, e.time, e.location].filter(Boolean).join(' · ')) + '</div></div><div class="right">' +
-      (e.upcoming ? '<b>' + e.yes + '</b> yes<div class="sub">' + e.maybe + ' maybe · ' + e.noReply + ' no reply</div>' : '<b>' + e.checkedIn + '</b> came<div class="sub">' + e.yes + ' said yes</div>') + '</div></div>';
+      (e.cancelled ? '<span class="pill bad">Cancelled</span>' :
+       e.upcoming ? '<b>' + e.yes + '</b> yes<div class="sub">' + e.maybe + ' maybe · ' + e.noReply + ' no reply</div>' : '<b>' + e.checkedIn + '</b> came<div class="sub">' + e.yes + ' said yes</div>') + '</div></div>';
     $('view').innerHTML = '<h2>Events</h2><div class="btns" style="margin:0 0 12px"><button class="btn primary wide" id="evNew">' + svg('plus', ' style="width:18px;height:18px"') + ' New event</button></div>' +
       '<div class="card"><h3>Coming up</h3>' + (up.map(row).join('') || '<div class="muted small">Nothing scheduled.</div>') + '</div>' +
       (past.length ? '<div class="card"><h3>Past</h3>' + past.map(row).join('') + '</div>' : '');
     $('evNew').onclick = () => eventForm();
     document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
   }
-  function eventForm() {
-    const h = '<label class="f" style="margin-top:4px">What</label><input type="text" id="nTitle" placeholder="e.g. January Lodge Meeting">' +
-      '<div class="two"><div><label class="f">Date</label><input type="date" id="nDate"></div><div><label class="f">Time <span class="hint">(optional)</span></label><input type="time" id="nTime"></div></div>' +
-      '<label class="f">Where</label><input type="text" id="nLoc" placeholder="e.g. American Legion, Forest Lake">' +
-      '<label class="f">Details <span class="hint">(optional)</span></label><textarea id="nDetails" rows="3"></textarea>' +
-      '<label class="f">RSVP by <span class="hint">(optional)</span></label><input type="date" id="nRsvpBy">' +
-      '<div class="btns"><button class="btn primary" id="nSave">Create</button><button class="btn green" id="nSaveSend">Create &amp; announce</button></div><div id="nMsg" class="note hidden"></div>';
-    openSheet('New event', h);
-    const loc = D.events.find(e => e.location); if (loc) $('nLoc').placeholder = loc.location;
+  /** "6:00 PM" → "18:00" for a time box ('' if it can't be read). */
+  function time24(t) {
+    const m = /(\d{1,2}):(\d{2})\s*([AaPp])?/.exec(t || '');
+    if (!m) return '';
+    let H = Number(m[1]);
+    if (m[3]) H = (H % 12) + (/p/i.test(m[3]) ? 12 : 0);
+    return H > 23 ? '' : String(H).padStart(2, '0') + ':' + m[2];
+  }
+  /** "18:00" → "6:00 PM", the way events are written in the sheet. */
+  function time12(t) {
+    if (!t) return '';
+    const [H, M] = t.split(':').map(Number);
+    return ((H % 12) || 12) + ':' + String(M).padStart(2, '0') + ' ' + (H < 12 ? 'AM' : 'PM');
+  }
+  /** New event, or (with old = the event as the event screen shows it) change one. */
+  function eventForm(old) {
+    const v = old || {};
+    const oldT = time24(v.time), oddTime = !!(v.time && !oldT);
+    const h = '<label class="f" style="margin-top:4px">What</label><input type="text" id="nTitle" placeholder="e.g. January Lodge Meeting" value="' + esc(v.title || '') + '">' +
+      '<div class="two"><div><label class="f">Date</label><input type="date" id="nDate" value="' + esc(v.ymd || '') + '"></div><div><label class="f">Time <span class="hint">(optional)</span></label><input type="time" id="nTime" value="' + esc(oldT) + '"></div></div>' +
+      (oddTime ? '<div class="hint">The sheet has the time as "' + esc(v.time) + '". Leave the time box empty to keep that.</div>' : '') +
+      '<label class="f">Where</label><input type="text" id="nLoc" placeholder="e.g. American Legion, Forest Lake" value="' + esc(v.location || '') + '">' +
+      '<label class="f">Details <span class="hint">(optional)</span></label><textarea id="nDetails" rows="3">' + esc(v.details || '') + '</textarea>' +
+      '<label class="f">RSVP by <span class="hint">(optional)</span></label><input type="date" id="nRsvpBy" value="' + esc(v.rsvpByYmd || '') + '">' +
+      (old ? '<div class="btns"><button class="btn primary" id="nSave">Save changes</button><button class="btn" id="nBack">Back</button></div>'
+           : '<div class="btns"><button class="btn primary" id="nSave">Create</button><button class="btn green" id="nSaveSend">Create &amp; announce</button></div>') +
+      '<div id="nMsg" class="note hidden"></div>';
+    openSheet(old ? 'Change ' + old.title : 'New event', h);
+    const loc = D.events.find(e => e.location); if (loc && !old) $('nLoc').placeholder = loc.location;
+    const fields = () => ({ title: $('nTitle').value, date: $('nDate').value, time: $('nTime').value ? time12($('nTime').value) : (oddTime ? v.time : ''),
+                            location: $('nLoc').value, details: $('nDetails').value, rsvpBy: $('nRsvpBy').value });
+    if (old) {
+      $('nBack').onclick = () => { openSheet(old.title, ''); drawEvent(old); };
+      $('nSave').onclick = () => {
+        const ev = Object.assign(fields(), { id: old.id });
+        working($('nSave'), true, 'Saving…');
+        api('editEvent', { ev: ev }).then(r => {
+          openSheet(r.event.title, ''); load(true);
+          if (!r.changed.length) { drawEvent(r.event); toast('Nothing changed.'); return; }
+          drawEvent(r.event, { changed: r.changed, before: old });
+          const undo = Object.assign({ id: old.id, title: old.title, date: old.ymd, time: old.time, location: old.location, details: old.details, rsvpBy: old.rsvpByYmd });
+          toast('Saved.', false, { label: 'Undo', fn: () => api('editEvent', { ev: undo }).then(u => {
+            toast('Changed back.'); load(true);
+            if (!$('sheet').classList.contains('hidden') && $('xEdit') && $('shTitle').textContent === r.event.title) { $('shTitle').textContent = u.event.title; drawEvent(u.event); }
+          }).catch(e => toast(e.message, true)) });
+        }).catch(e => { working($('nSave'), false); note($('nMsg'), 'err', e.message); });
+      };
+      return;
+    }
     const save = announce => {
-      const t = $('nTime').value;
-      let time = '';
-      if (t) { const [H, M] = t.split(':').map(Number); time = ((H % 12) || 12) + ':' + String(M).padStart(2, '0') + ' ' + (H < 12 ? 'AM' : 'PM'); }
-      const ev = { title: $('nTitle').value, date: $('nDate').value, time: time, location: $('nLoc').value, details: $('nDetails').value, rsvpBy: $('nRsvpBy').value };
+      const ev = fields();
       const btn = announce ? $('nSaveSend') : $('nSave'); working(btn, true, 'Saving…');
       api('createEvent', { ev: ev }).then(r => {
         toast('Event created.');
@@ -1375,22 +1415,44 @@
     openSheet(e ? e.title : 'Event', '<div class="empty"><span class="spin"></span> Loading…</div>');
     api('event', { id: id }).then(drawEvent).catch(err => { $('shBody').innerHTML = '<div class="note err">' + esc(err.message) + '</div>'; });
   }
-  function drawEvent(ev) {
+  /** What an edit changed that members would care about, one line each ("Date: now 1/22/2027 (was 1/15/2027)"). */
+  function changeLines(b, a, changed) {
+    const has = c => changed.indexOf(c) !== -1, L = [];
+    if (has('Title')) L.push('Name: now "' + a.title + '" (was "' + b.title + '")');
+    if (has('Date')) L.push('Date: now ' + a.date + ' (was ' + b.date + ')');
+    if (has('Time')) L.push('Time: now ' + (a.time || 'no time set') + ' (was ' + (b.time || 'no time set') + ')');
+    if (has('Location')) L.push('Place: now ' + (a.location || 'not set') + ' (was ' + (b.location || 'not set') + ')');
+    return L;
+  }
+  /** notice = { changed, before } right after an edit: offers to tell members what changed. */
+  function drawEvent(ev, notice) {
+    const live = !ev.cancelled;
+    const shown = notice && live ? changeLines(notice.before, ev, notice.changed) : [];
+    const replied = ev.yes.length + ev.maybe.length;
+    const tell = '<button class="btn" id="xTellYes"' + (replied ? '' : ' disabled') + '>Message Yes/Maybe (' + replied + ')</button>' +
+      '<button class="btn" id="xTellAll">Message all members</button>';
     // Before the event, a name can be tapped to change that member's RSVP (they emailed or called instead).
-    const canSet = !ev.past;
+    const canSet = !ev.past && live;
     const who = x => (canSet && x.id ? '<button type="button" class="rs-name" data-rs="' + esc(x.id) + '">' + esc(x.name) + '</button>' : esc(x.name));
     const names = list => list.map(x => who(x) + (x.guests ? ' <span class="hint">+' + x.guests + '</span>' : '') +
       (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '') +
       (x.setBy ? ' <span class="hint">(set by ' + esc(x.setBy.split('@')[0]) + ')</span>' : '')).join('<br>') || '<span class="muted">None</span>';
     const heads = ev.yes.reduce((n, x) => n + 1 + x.guests, 0);
-    let h = '<div class="muted">' + esc(ev.line) + '</div>' + (ev.details ? '<div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(ev.details) + '</div>' : '') +
+    let h = (!live ? '<div class="card warn" style="margin:0 0 12px"><h3 style="margin:0 0 4px;color:var(--bad)">This event is cancelled</h3>' +
+        '<div class="small muted">' + esc(ev.cancelled) + '</div>' +
+        '<div class="small" style="margin-top:6px">Members can\'t RSVP or check in, and no automatic reminder goes out. Let people know:</div>' +
+        '<div class="btns">' + tell + '</div><div class="btns"><button class="btn sm" id="xRestore">Restore the event</button></div></div>' : '') +
+      (shown.length ? '<div class="card warn" style="margin:0 0 12px"><h3 style="margin:0 0 4px">Saved. Let people know about the change?</h3>' +
+        '<div class="small">' + shown.map(esc).join('<br>') + '</div><div class="btns">' + tell + '</div></div>' : '') +
+      '<div class="muted">' + esc(ev.line) + '</div>' + (ev.details ? '<div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(ev.details) + '</div>' : '') +
       '<div class="stats" style="margin-top:12px">' + stat(ev.yes.length + (heads > ev.yes.length ? ' (' + heads + ')' : ''), 'yes (with guests)') + stat(ev.maybe.length, 'maybe') +
       stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
-      '<div class="btns">' + (!ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
+      '<div class="btns">' + (live && !ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
       (canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '') +
-      '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button></div>' +
-      '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
-      '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' +
+      (live ? '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button>' : '') +
+      '<button class="btn" id="xEdit">Edit</button>' + (live && !ev.past ? '<button class="btn danger" id="xCancel">Cancel event</button>' : '') + '</div>' +
+      (live ? '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
+      '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' : '') +
       (canSet ? '<div id="xRsBox" class="hidden" style="margin-top:12px"><div id="xRsPick"></div><div id="xRsForm" class="hidden">' +
         '<div class="seg" id="xRsResp" style="margin-top:10px"><button type="button" data-r="Yes">Yes</button><button type="button" data-r="Maybe">Maybe</button><button type="button" data-r="No">No</button></div>' +
         '<div id="xRsGuestsBox"><label class="f">Guests they\'re bringing</label><input type="number" id="xRsGuests" min="0" max="10" step="1" inputmode="numeric" value="0"></div>' +
@@ -1410,6 +1472,20 @@
     $('shTitle').textContent = ev.title; $('shBody').innerHTML = h;
     if ($('xAnn')) $('xAnn').onclick = () => sendTo({ event: ev.id, subject: ev.title, body: TEMPLATES.event.b, rsvp: D.rsvpReady });
     if ($('xRem')) $('xRem').onclick = () => sendTo({ aud: 'event_noreply', ev: ev.id, event: ev.id, subject: 'Reminder: ' + ev.title, body: TEMPLATES.reminder.b, rsvp: D.rsvpReady });
+    // Telling people: a cancellation notice, or (right after an edit) what changed. The event is attached either way.
+    const tellThem = aud => {
+      const base = { aud: aud, ev: aud === 'event_yes' ? ev.id : '', event: ev.id };
+      if (!live) return sendTo(Object.assign(base, { subject: 'CANCELLED: ' + ev.title, body: TEMPLATES.cancelled.b, rsvp: false }));
+      sendTo(Object.assign(base, { subject: 'CHANGE: ' + ev.title, rsvp: D.rsvpReady,
+        body: 'Hello {first},\n\nPlease note that ' + ev.title + ' has changed:\n\n' + shown.map(l => '• ' + l).join('\n') +
+              '\n\nThe updated details are below. If your plans have changed, please update your RSVP. If you added this event to your calendar, please change it there too.\n\nFraternally,\nThe Secretary' }));
+    };
+    if ($('xTellYes')) $('xTellYes').onclick = () => tellThem('event_yes');
+    if ($('xTellAll')) $('xTellAll').onclick = () => tellThem('all');
+    $('xEdit').onclick = () => eventForm(ev);
+    if ($('xCancel')) $('xCancel').onclick = () => cancelEvent(ev, false);
+    if ($('xRestore')) $('xRestore').onclick = () => cancelEvent(ev, true);
+    if (!live) { $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true)); return; }
     $('xQr').onclick = () => {
       const box = $('xQrBox');
       if (!ev.checkinUrl) { toast('The web app URL isn\'t in Settings yet.', true); return; }
@@ -1439,6 +1515,19 @@
     };
     $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true));
     if (canSet) wireSetRsvp(ev);
+  }
+  /** Cancels an event (RSVPs are kept), or takes the cancellation back. */
+  function cancelEvent(ev, restore) {
+    if (!restore && !confirm('Cancel ' + ev.title + '?\n\nMembers won\'t be able to RSVP or check in, and no reminder will go out. ' +
+                             'Their RSVPs are kept, and you can restore the event later.')) return;
+    const btn = $(restore ? 'xRestore' : 'xCancel');
+    if (btn) working(btn, true, restore ? 'Restoring…' : 'Cancelling…');
+    api('cancelEvent', { id: ev.id, restore: restore }).then(r => {
+      load(true);
+      if (!$('sheet').classList.contains('hidden') && $('xEdit') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
+      if (restore) toast(r.event.title + ' is back on. Members can RSVP again.');
+      else toast(r.event.title + ' is cancelled. Now let people know.', false, { label: 'Undo', fn: () => cancelEvent(r.event, true) });
+    }).catch(e => { if (btn) working(btn, false); toast(e.message, true); });
   }
   /** "Set someone's RSVP": a board member records an answer that came by email, phone or in person. */
   function wireSetRsvp(ev) {
@@ -1495,7 +1584,7 @@
     if (ask && !confirm('Take ' + name + '\'s check-in off this event?')) return;
     api('uncheckin', { eventId: eventId, memberId: memberId }).then(r => {
       toast(r.removed ? name + '\'s check-in was removed.' : name + ' wasn\'t checked in.');
-      if (!$('sheet').classList.contains('hidden') && $('xInSave') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
+      if (!$('sheet').classList.contains('hidden') && $('xEdit') && $('shTitle').textContent === r.event.title) drawEvent(r.event);
       load(true);
     }).catch(e => toast(e.message, true));
   }

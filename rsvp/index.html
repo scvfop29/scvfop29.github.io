@@ -96,9 +96,14 @@
     let h = '<div class="card"><h1>' + esc(ev.title) + '</h1><div>' + esc(ev.line) + '</div>' +
       (ev.details ? '<p style="white-space:pre-wrap">' + esc(ev.details) + '</p>' : '') +
       (ev.rsvpBy ? '<p class="muted">Please RSVP by ' + esc(ev.rsvpBy) + '</p>' : '') +
-      (DATA.attending ? '<p class="muted">' + DATA.attending + ' attending so far</p>' : '') +
+      (DATA.attending && !ev.cancelled ? '<p class="muted">' + DATA.attending + ' attending so far</p>' : '') +
       (ev.gcal && !DATA.past ? '<p style="font-size:14px;margin-bottom:0">Add to calendar: <a href="' + esc(ev.gcal) + '" target="_blank">Google</a>' +
         (DATA.ics ? ' &middot; <a href="' + esc(DATA.ics) + '" target="_blank">Apple / Outlook</a>' : '') + '</p>' : '') + '</div>';
+    if (ev.cancelled) {
+      h += '<div class="card"><b>This event has been cancelled.</b> No need to RSVP.' +
+        (cur ? ' <span class="muted">(You had answered ' + esc(cur.response) + '.)</span>' : '') + '</div>';
+      app.innerHTML = h; return;
+    }
     if (DATA.past) {
       h += '<div class="card">This event has already happened.' + (cur ? ' You answered <b>' + esc(cur.response) + '</b>.' : '') + '</div>';
       app.innerHTML = h; return;
