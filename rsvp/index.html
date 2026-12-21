@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-3aAa+zSapM2imSIgjXmjJzowL0oE/udZGFhs3gew8OM=' 'sha256-9YPB9THHcRP5R63ZoXFscmdhcaXAldEUdezGj1HXeio=' 'sha256-6ZwcvufhMZ74XcUlLBCmprVLtISvEzoya5zZGbiR7KU='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#13294b">
   <link rel="icon" type="image/png" href="../board/icon-192.png">
   <link rel="apple-touch-icon" href="../board/icon-180.png">
+  <meta name="description" content="FOP Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:title" content="FOP Lodge">
+  <meta property="og:description" content="Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:image" content="https://scvfop29.github.io/board/icon-512.png">
   <title>FOP Lodge</title>
   <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec"; window.FOP_PAGE = "Rsvp";</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +41,7 @@
   </style>
 </head>
 <body>
-  <header id="lodge"></header>
+  <header id="lodge">FOP Lodge</header>
   <main id="app"></main>
 <script>
   /*
@@ -77,23 +83,39 @@
       start();
     }).catch(e => {
       app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + escP_(e.message) + '</p>' +
-        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>.</p></div>';
+        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>. ' +
+        'Questions? Reply to any lodge email.</p></div>';
     });
   }
 </script>
 <script>
   let DATA = null;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let choice = '';
+  let choice = '', typed = null, confirmDone = false;
+  const LABEL = { Yes: 'Yes, I\'ll be there', Maybe: 'Maybe', No: 'Can\'t make it' };
 
   function render(note) {
     document.getElementById('lodge').textContent = DATA.lodgeName;
     const app = document.getElementById('app');
-    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p></div>'; return; }
+    const help = '<p class="muted" style="font-size:14px;margin-bottom:0">Questions? Reply to any lodge email.</p>';
+    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p>' + help + '</div>'; return; }
     const ev = DATA.event;
     const cur = DATA.current;
+    // An answer tapped in the email is only a suggestion until it's confirmed here (so email scanners that open
+    // links can't answer for anyone). It gets a big confirm button at the very top, where it can't be missed.
+    const pre = !confirmDone && !DATA.past && !ev.cancelled && DATA.preselect && !(cur && cur.response === DATA.preselect) ? DATA.preselect : '';
     choice = choice || DATA.preselect || (cur ? cur.response : '');
-    let h = '<div class="card"><h1>' + esc(ev.title) + '</h1><div>' + esc(ev.line) + '</div>' +
+    const guestsVal = typed ? typed.guests : (cur ? cur.guests : 0);
+    const commentVal = typed ? typed.comment : (cur ? cur.comment : '');
+    let h = '';
+    if (pre) {
+      h += '<div class="card" style="border:2px solid var(--navy)"><div style="font-weight:bold">' + esc(DATA.first) + ', your answer isn\'t sent yet.</div>' +
+        '<button class="submit confirm" id="confirm" style="margin-top:10px;background:' + (pre === 'Yes' ? 'var(--ok)' : pre === 'No' ? 'var(--bad)' : '#6b6b6b') + '"' +
+        (DATA.preview ? ' disabled' : '') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Tap to confirm: ' + esc(LABEL[pre])) + '</button>' +
+        (cur ? '<div class="muted" style="margin-top:8px">Right now you\'re down as <b>' + esc(cur.response) + '</b>.</div>' : '') +
+        (note && note.top ? '<div class="note ' + note.kind + '" role="status">' + esc(note.text) + '</div>' : '') + '</div>';
+    }
+    h += '<div class="card"><h1>' + esc(ev.title) + '</h1><div>' + esc(ev.line) + '</div>' +
       (ev.details ? '<p style="white-space:pre-wrap">' + esc(ev.details) + '</p>' : '') +
       (ev.rsvpBy ? '<p class="muted">Please RSVP by ' + esc(ev.rsvpBy) + '</p>' : '') +
       (DATA.attending && !ev.cancelled ? '<p class="muted">' + DATA.attending + ' attending so far</p>' : '') +
@@ -108,36 +130,42 @@
       h += '<div class="card">This event has already happened.' + (cur ? ' You answered <b>' + esc(cur.response) + '</b>.' : '') + '</div>';
       app.innerHTML = h; return;
     }
-    h += '<div class="card"><div style="font-weight:bold">' + esc(DATA.first) + ', will you attend?</div>' +
-      (cur ? '<div class="muted" style="margin-top:4px">Your current answer: <b>' + esc(cur.response) + '</b>. You can change it below.</div>' : '') +
-      '<div class="choices">' + ['Yes', 'Maybe', 'No'].map(r =>
-        '<button type="button" data-r="' + r + '" class="' + (choice === r ? 'sel' : '') + '">' + (r === 'No' ? 'Can\'t make it' : r) + '</button>').join('') + '</div>' +
+    h += '<div class="card"><div style="font-weight:bold">' + esc(DATA.first) + ', ' + (pre ? 'or change your answer:' : 'will you attend?') + '</div>' +
+      (cur && !pre ? '<div class="muted" style="margin-top:4px">Your current answer: <b>' + esc(cur.response) + '</b>. You can change it below.</div>' : '') +
+      '<div class="choices" role="group" aria-label="Your answer">' + ['Yes', 'Maybe', 'No'].map(r =>
+        '<button type="button" data-r="' + r + '" aria-pressed="' + (choice === r) + '" class="' + (choice === r ? 'sel' : '') + '">' + (r === 'No' ? 'Can\'t make it' : r) + '</button>').join('') + '</div>' +
       '<div id="guestsWrap" class="' + (choice === 'Yes' ? '' : 'hidden') + '"><label for="guests">Guests coming with you</label>' +
-      '<input id="guests" type="number" min="0" max="10" value="' + (cur ? cur.guests : 0) + '"></div>' +
+      '<input id="guests" type="number" inputmode="numeric" min="0" max="10" value="' + esc(guestsVal) + '"></div>' +
       '<label for="comment">Comment <span class="muted" style="font-weight:normal">(optional)</span></label>' +
-      '<textarea id="comment" rows="2" maxlength="300">' + esc(cur ? cur.comment : '') + '</textarea>' +
+      '<textarea id="comment" rows="2" maxlength="300">' + esc(commentVal) + '</textarea>' +
       '<button class="submit" id="submit"' + (choice ? '' : ' disabled') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Send my RSVP') + '</button>' +
-      (note ? '<div class="note ' + note.kind + '">' + esc(note.text) + '</div>' : '') + '</div>';
+      (note && !note.top ? '<div class="note ' + note.kind + '" role="status">' + esc(note.text) + '</div>' : '') + help + '</div>';
     app.innerHTML = h;
+    if (note && note.top && !pre) window.scrollTo(0, 0);
     document.querySelectorAll('.choices button').forEach(b => b.onclick = () => {
       choice = b.dataset.r;
-      document.querySelectorAll('.choices button').forEach(x => x.classList.toggle('sel', x === b));
+      document.querySelectorAll('.choices button').forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       document.getElementById('guestsWrap').classList.toggle('hidden', choice !== 'Yes');
       document.getElementById('submit').disabled = !!DATA.preview;
     });
     const btn = document.getElementById('submit');
     if (DATA.preview) btn.disabled = true;
-    btn.onclick = () => {
-      btn.disabled = true; btn.textContent = 'Sending…';
-      call('submitRsvp', [DATA.eventId, DATA.token, choice,
-        document.getElementById('guests') ? document.getElementById('guests').value : 0,
-        document.getElementById('comment').value]).then(d => {
-        DATA = d; choice = '';
-        render({ kind: 'ok', text: 'Thank you! Your RSVP (' + d.current.response + ') has been recorded.' });
+    const send = (answer, b, top) => {
+      typed = { guests: document.getElementById('guests') ? document.getElementById('guests').value : 0, comment: document.getElementById('comment').value };
+      b.disabled = true; b.textContent = 'Sending…';
+      call('submitRsvp', [DATA.eventId, DATA.token, answer, answer === 'Yes' ? typed.guests : 0, typed.comment]).then(d => {
+        DATA = d; choice = ''; typed = null; confirmDone = true;
+        render({ kind: 'ok', top: top, text: 'Thank you' + (DATA.first ? ', ' + DATA.first : '') + '! You\'re down as ' + d.current.response + '.' +
+          (top ? ' You can change it below.' : '') });
+        if (top) window.scrollTo(0, 0);
       }, e => {
-        render({ kind: 'err', text: e.message || 'Something went wrong. Please try again.' });
+        // Keep what was typed: the guest count and comment must not snap back.
+        render({ kind: 'err', top: top, text: (e.message || 'Something went wrong.') + ' Please try again.' });
       });
     };
+    btn.onclick = () => send(choice, btn, false);
+    const cf = document.getElementById('confirm');
+    if (cf && !DATA.preview) cf.onclick = () => { choice = pre; send(pre, cf, true); };
   }
   ready(() => render());
 </script>

@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-SWQ+B1FFXCgx3ReTaXWpxh8/nzPJSvWNV3OOxfS/n/E=' 'sha256-9YPB9THHcRP5R63ZoXFscmdhcaXAldEUdezGj1HXeio=' 'sha256-S7ciEc16ybhOMHxdfynv67sR7IhTz26Bij/V9e/cJvE='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#13294b">
   <link rel="icon" type="image/png" href="../board/icon-192.png">
   <link rel="apple-touch-icon" href="../board/icon-180.png">
+  <meta name="description" content="FOP Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:title" content="FOP Lodge">
+  <meta property="og:description" content="Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:image" content="https://scvfop29.github.io/board/icon-512.png">
   <title>FOP Lodge</title>
   <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec"; window.FOP_PAGE = "Checkin";</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +41,7 @@
 </style>
 </head>
 <body>
-  <header id="lodge"></header>
+  <header id="lodge">FOP Lodge</header>
   <main id="app"></main>
 <script>
   /*
@@ -77,7 +83,8 @@
       start();
     }).catch(e => {
       app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + escP_(e.message) + '</p>' +
-        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>.</p></div>';
+        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>. ' +
+        'Questions? Reply to any lodge email.</p></div>';
     });
   }
 </script>
@@ -89,25 +96,37 @@
   function done(r) {
     app.innerHTML = '<div class="card" style="text-align:center"><div class="big">&#10003;</div>' +
       '<h1 style="margin-top:10px">' + (r.already ? 'You\'re already checked in' : 'You\'re checked in') + '</h1>' +
-      '<p>Welcome, ' + esc(r.first) + '. Thank you for coming to ' + esc(DATA.event.title) + '.</p></div>';
+      '<p>' + (r.first ? 'Welcome, ' + esc(r.first) + '. ' : 'Welcome! ') + 'Thank you for coming to ' + esc(DATA.event.title) + '.</p></div>';
   }
 
+  const HELP = '<p class="small">Questions? Please see a board member at the door, or reply to any lodge email.</p>';
+  let useEmail = false;
   function render(note) {
-    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p></div>'; return; }
+    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p>' + HELP + '</div>'; return; }
     let h = '<div class="card"><h1>Check in</h1><div><b>' + esc(DATA.event.title) + '</b></div><div class="muted">' + esc(DATA.event.line) + '</div></div>';
-    if (!DATA.open) { app.innerHTML = h + '<div class="card">Check-in opens on the day of the event.</div>'; return; }
+    if (!DATA.open) {
+      app.innerHTML = h + '<div class="card">' + (DATA.ended ? 'This event has ended, so check-in is closed.' : 'Check-in opens on the day of the event.') + '</div>';
+      return;
+    }
     if (DATA.already) { done({ first: DATA.first, already: true }); return; }
     h += '<div class="card">';
     if (DATA.token) {
       h += '<p style="margin-top:0">' + esc(DATA.first) + ', tap below to check in.</p>';
     } else {
-      h += '<label for="contact" style="margin-top:0">Your cell number or email</label>' +
-           '<input type="text" id="contact" autocomplete="tel" inputmode="email" placeholder="(555) 555-1234 or you@example.com">' +
-           '<p class="small">We use this only to find you on the member list.</p>';
+      // Most members type their cell number, so the number keypad comes up; email is one tap away.
+      h += (useEmail
+        ? '<label for="contact" style="margin-top:0">Your email</label>' +
+          '<input type="email" id="contact" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="you@example.com">'
+        : '<label for="contact" style="margin-top:0">Your cell number</label>' +
+          '<input type="tel" id="contact" autocomplete="tel" inputmode="tel" placeholder="(555) 555-1234">') +
+        '<p class="small"><a href="#" id="swap">' + (useEmail ? 'Use my cell number instead' : 'Use my email instead') + '</a> · ' +
+        'We use this only to find you on the member list.</p>';
     }
     h += '<button class="submit" id="go"' + (DATA.preview ? ' disabled' : '') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Check me in') + '</button>' +
-         (note ? '<div class="note err">' + esc(note) + '</div>' : '') + '</div>';
+         (note ? '<div class="note err">' + esc(note) + '</div>' + HELP : '') + '</div>';
     app.innerHTML = h;
+    const swap = document.getElementById('swap');
+    if (swap) swap.onclick = e => { e.preventDefault(); useEmail = !useEmail; render(); document.getElementById('contact').focus(); };
     document.getElementById('go').onclick = () => {
       const btn = document.getElementById('go');
       const contactEl = document.getElementById('contact');

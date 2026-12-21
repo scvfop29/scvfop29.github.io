@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-8B/cL7ZG0N1zNgPeMs8DPRbeekomF/gRIt5hccpNJQw=' 'sha256-yVhf0aKN3siQ/xObpwMUk+R+3a27iyzQPhOEEqe7XEI=' 'sha256-E63tDp/yfZV0lDMU6/2jipxZPIbTppU5+fNfJou9VeM='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
@@ -13,96 +15,97 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "e2df62aa5070"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>window.FOP_BUILD = "1b52472e9967"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
             --ok:#1f6f3f; --okbg:#e8f4ec; --bad:#9b2c2c; --badbg:#f9e9e9; --warnbg:#fff6dc; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html, body { margin:0; background:var(--bg); }
-    body { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif; font-size:16px; color:var(--ink);
+    body { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif; font-size:calc(16px * var(--ts, 1)); color:var(--ink);
            padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
     header { position:sticky; top:0; z-index:20; background:var(--navy); color:#fff; border-bottom:3px solid var(--gold);
-             padding:calc(10px + env(safe-area-inset-top)) 14px 10px; display:flex; align-items:center; gap:10px; }
+             padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));
+             display:flex; align-items:center; gap:10px; }
     header .t { flex:1; min-width:0; }
-    header .t1 { font-weight:700; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    header .t2 { font-size:12px; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    header .t1 { font-weight:700; font-size:calc(17px * var(--ts, 1)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    header .t2 { font-size:calc(12px * var(--ts, 1)); opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     header button { background:transparent; border:1px solid rgba(255,255,255,.5); color:#fff; border-radius:8px; padding:6px 10px;
-                    font-size:15px; cursor:pointer; }
+                    font-size:calc(15px * var(--ts, 1)); cursor:pointer; }
     nav.tabs { position:fixed; left:0; right:0; bottom:0; z-index:20; background:#fff; border-top:1px solid var(--line);
-               display:flex; padding-bottom:env(safe-area-inset-bottom); }
-    nav.tabs button { flex:1; background:none; border:0; padding:9px 2px 10px; font-size:12px; color:var(--muted); cursor:pointer;
+               display:flex; padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    nav.tabs button { flex:1; background:none; border:0; padding:9px 2px 10px; font-size:calc(12px * var(--ts, 1)); color:var(--muted); cursor:pointer;
                       display:flex; flex-direction:column; align-items:center; gap:3px; font-weight:600; }
     nav.tabs button svg { width:24px; height:24px; }
-    nav.tabs button.on { color:var(--navy); }
+    nav.tabs button.on { color:var(--navy); text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px; }
     nav.tabs button.on svg { stroke:var(--gold); }
     @media (min-width:900px) {
       body { padding-bottom:20px; }
       nav.tabs { position:sticky; top:62px; bottom:auto; border-top:0; border-bottom:1px solid var(--line); justify-content:center; }
-      nav.tabs button { flex:none; width:130px; flex-direction:row; justify-content:center; font-size:15px; padding:12px; gap:8px; }
+      nav.tabs button { flex:none; width:130px; flex-direction:row; justify-content:center; font-size:calc(15px * var(--ts, 1)); padding:12px; gap:8px; }
       nav.tabs button svg { width:20px; height:20px; }
     }
-    main { max-width:760px; margin:0 auto; padding:14px; }
-    h2 { font-size:20px; margin:4px 0 12px; color:var(--navy); }
-    h3 { font-size:16px; margin:0 0 8px; color:var(--navy); }
+    main { max-width:760px; margin:0 auto; padding:14px calc(14px + env(safe-area-inset-right)) 14px calc(14px + env(safe-area-inset-left)); }
+    h2 { font-size:calc(20px * var(--ts, 1)); margin:4px 0 12px; color:var(--navy); }
+    h3 { font-size:calc(16px * var(--ts, 1)); margin:0 0 8px; color:var(--navy); }
     .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
     .card.warn { background:var(--warnbg); border-color:#e8d48a; }
     .card.click { cursor:pointer; }
     .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:12px; }
     @media (min-width:600px) { .grid { grid-template-columns:repeat(3, 1fr); } }
     .act { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 10px; text-align:center; cursor:pointer;
-           font-weight:700; color:var(--navy); font-size:15px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+           font-weight:700; color:var(--navy); font-size:calc(15px * var(--ts, 1)); display:flex; flex-direction:column; align-items:center; gap:6px; }
     .act svg { width:28px; height:28px; stroke:var(--navy); }
     .act:active, .row:active, .card.click:active { background:#f4f6fa; }
     .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px 14px; }
-    .stat .n { font-size:24px; font-weight:800; color:var(--navy); line-height:1.1; }
-    .stat .l { font-size:13px; color:var(--muted); }
+    .stat .n { font-size:calc(24px * var(--ts, 1)); font-weight:800; color:var(--navy); line-height:1.1; }
+    .stat .l { font-size:calc(13px * var(--ts, 1)); color:var(--muted); }
     .muted { color:var(--muted); }
-    .small { font-size:13px; }
+    .small { font-size:calc(13px * var(--ts, 1)); }
     .row { display:flex; align-items:center; gap:10px; padding:12px 4px; border-bottom:1px solid #edf0f5; cursor:pointer; }
     .row:last-child { border-bottom:0; }
     .row .main { flex:1; min-width:0; }
     .row .name { font-weight:600; }
-    .row .sub { font-size:13px; color:var(--muted); margin-top:2px; }
-    .row .right { text-align:right; font-size:14px; white-space:nowrap; }
-    .pill { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:#eef1f6; color:var(--navy);
+    .row .sub { font-size:calc(13px * var(--ts, 1)); color:var(--muted); margin-top:2px; }
+    .row .right { text-align:right; font-size:calc(14px * var(--ts, 1)); white-space:nowrap; }
+    .pill { display:inline-block; font-size:calc(12px * var(--ts, 1)); font-weight:700; padding:2px 8px; border-radius:20px; background:#eef1f6; color:var(--navy);
             margin-left:4px; vertical-align:1px; }
     .pill.bad { background:var(--badbg); color:var(--bad); }
     .pill.ok { background:var(--okbg); color:var(--ok); }
     .pill.gold { background:#f7efd2; color:#7a5f0b; }
-    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; font:inherit; font-weight:700; font-size:16px;
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; font:inherit; font-weight:700; font-size:calc(16px * var(--ts, 1));
            padding:12px 16px; border-radius:10px; border:1px solid var(--navy); background:#fff; color:var(--navy); cursor:pointer;
            text-decoration:none; }
     .btn.primary { background:var(--navy); color:#fff; }
     .btn.green { background:var(--ok); border-color:var(--ok); color:#fff; }
     .btn.danger { border-color:var(--bad); color:var(--bad); }
     .btn.wide { width:100%; }
-    .btn.sm { font-size:14px; padding:8px 12px; }
+    .btn.sm { font-size:calc(14px * var(--ts, 1)); padding:8px 12px; }
     .btn:disabled { opacity:.5; cursor:default; }
     .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
     .btns .btn { flex:1 1 auto; }
-    label.f { display:block; font-weight:700; margin:14px 0 5px; font-size:15px; }
+    label.f { display:block; font-weight:700; margin:14px 0 5px; font-size:calc(15px * var(--ts, 1)); }
     label.f .hint { font-weight:400; }
-    .hint { color:var(--muted); font-size:13px; }
+    .hint { color:var(--muted); font-size:calc(13px * var(--ts, 1)); }
     input[type=text], input[type=email], input[type=tel], input[type=date], input[type=time], input[type=number], input[type=search],
-    select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px;
+    select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:calc(16px * var(--ts, 1));
                        background:#fff; color:var(--ink); }
     textarea { resize:vertical; }
     textarea.minutes-box { min-height:300px; line-height:1.45; resize:none; overflow:hidden; }
     .note.warn { background:var(--warnbg); color:#6b5208; }
     .err-text { color:var(--bad); } .warn-text { color:#6b5208; }
     .two { display:flex; gap:10px; } .two > * { flex:1; min-width:0; }
-    .checks label { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:16px; cursor:pointer; }
+    .checks label { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:calc(16px * var(--ts, 1)); cursor:pointer; }
     .checks input { width:22px; height:22px; flex:none; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
-    .chip { font-size:14px; padding:7px 11px; border:1px solid var(--line); border-radius:20px; background:#fff; cursor:pointer; }
+    .chip { font-size:calc(14px * var(--ts, 1)); padding:7px 11px; border:1px solid var(--line); border-radius:20px; background:#fff; cursor:pointer; }
     .chip.on { border-color:var(--navy); background:var(--navy); color:#fff; }
     .seg { display:flex; border:1px solid var(--navy); border-radius:10px; overflow:hidden; }
-    .seg button { flex:1; font:inherit; font-weight:700; font-size:15px; padding:10px 6px; border:0; background:#fff; color:var(--navy); cursor:pointer; }
+    .seg button { flex:1; font:inherit; font-weight:700; font-size:calc(15px * var(--ts, 1)); padding:10px 6px; border:0; background:#fff; color:var(--navy); cursor:pointer; }
     .seg button + button { border-left:1px solid var(--navy); }
     .seg button.on { background:var(--navy); color:#fff; }
     .box { background:#f7f8fb; border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 12px; border-radius:8px;
-           margin-top:10px; white-space:pre-wrap; font-size:14px; }
+           margin-top:10px; white-space:pre-wrap; font-size:calc(14px * var(--ts, 1)); }
     .note { padding:12px; border-radius:10px; margin-top:12px; white-space:pre-wrap; }
     .note.ok { background:var(--okbg); color:var(--ok); }
     .note.err { background:var(--badbg); color:var(--bad); }
@@ -112,41 +115,53 @@
     .picks .row { padding:10px 12px; }
     .picked { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--navy); border-radius:10px; background:#f4f6fa; }
     .picked .main { flex:1; font-weight:700; }
-    .kv { display:grid; grid-template-columns:110px 1fr; gap:6px 10px; font-size:15px; }
+    .kv { display:grid; grid-template-columns:110px 1fr; gap:6px 10px; font-size:calc(15px * var(--ts, 1)); }
     .kv .k { color:var(--muted); }
     .kv .v { word-break:break-word; }
     details { margin-top:8px; }
     details summary { cursor:pointer; font-weight:700; color:var(--navy); padding:6px 0; }
-    .list-names { font-size:14px; line-height:1.6; }
-    .rs-name { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; text-align:left; cursor:pointer;
-               text-decoration:underline dotted #9aa4b8; text-underline-offset:3px; }
-    .rs-name:hover { color:var(--navy); }
+    .list-names { font-size:calc(14px * var(--ts, 1)); line-height:1.6; }
+    .rs-name, .rs-static { display:block; width:100%; min-height:44px; padding:10px 4px; border-bottom:1px solid var(--line); line-height:1.4; }
+    .rs-name { font:inherit; color:inherit; background:none; border-width:0 0 1px; margin:0; text-align:left; cursor:pointer; }
+    .rs-name .nm { text-decoration:underline dotted #9aa4b8; text-underline-offset:3px; }
+    .rs-name:hover .nm { color:var(--navy); }
+    details.more > summary { margin-top:10px; font-weight:700; color:var(--navy); cursor:pointer; min-height:44px; display:flex; align-items:center; list-style:none; }
+    details.more > summary::-webkit-details-marker { display:none; }
+    details.more > summary::before { content:'\25B8'; width:1.2em; }
+    details.more[open] > summary::before { content:'\25BE'; }
     .qr { display:flex; justify-content:center; padding:10px; background:#fff; }
     .qr img, .qr canvas { width:min(78vw, 320px); height:auto; }
     #backdrop { position:fixed; inset:0; background:rgba(10,20,40,.45); z-index:40; }
-    #sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#fff; border-radius:16px 16px 0 0; max-height:92vh;
-             overflow:auto; padding:0 16px calc(20px + env(safe-area-inset-bottom)); box-shadow:0 -8px 30px rgba(0,0,0,.2); }
+    #sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#fff; border-radius:16px 16px 0 0; max-height:92vh; max-height:92dvh;
+             overflow:auto; overscroll-behavior:contain; padding:0 calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+             box-shadow:0 -8px 30px rgba(0,0,0,.2); }
     @media (min-width:700px) { #sheet { left:50%; right:auto; width:640px; transform:translateX(-50%); bottom:auto; top:5vh;
                                         border-radius:16px; max-height:90vh; padding-bottom:20px; } }
     #sheet .sh { position:sticky; top:0; background:#fff; display:flex; align-items:center; gap:10px; padding:14px 0 10px;
                  border-bottom:1px solid #edf0f5; margin-bottom:6px; z-index:2; }
-    #sheet .sh .t { flex:1; font-weight:800; font-size:18px; color:var(--navy); }
-    #sheet .sh button { border:0; background:#eef1f6; border-radius:20px; width:34px; height:34px; font-size:18px; cursor:pointer; }
+    #sheet .sh .t { flex:1; font-weight:800; font-size:calc(18px * var(--ts, 1)); color:var(--navy); }
+    #sheet .sh button { border:0; background:#eef1f6; border-radius:20px; width:34px; height:34px; font-size:calc(18px * var(--ts, 1)); cursor:pointer; }
     #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(86px + env(safe-area-inset-bottom)); z-index:60;
-             background:#1b1b1b; color:#fff; padding:11px 16px; border-radius:10px; font-size:15px; max-width:90vw; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+             background:#1b1b1b; color:#fff; padding:11px 16px; border-radius:10px; font-size:calc(15px * var(--ts, 1)); max-width:90vw; box-shadow:0 6px 20px rgba(0,0,0,.25); }
     #toast.err { background:var(--bad); }
     .spin { display:inline-block; width:16px; height:16px; border:2px solid rgba(0,0,0,.15); border-top-color:var(--navy); border-radius:50%;
             animation:sp .8s linear infinite; vertical-align:-3px; }
     @keyframes sp { to { transform:rotate(360deg); } }
     #reload.busy { animation:sp 1s linear infinite; opacity:.75; }
-    .preview { white-space:pre-wrap; font-size:14px; background:#e9f1ff; border-radius:14px; padding:10px 12px; margin-top:6px; }
+    /* Everything tappable is at least 44 px (Apple's minimum for a finger). */
+    header button, #shClose { min-width:44px; min-height:44px; }
+    .chip { min-height:44px; }
+    .btn.sm { min-height:44px; }
+    #toast button { min-height:44px; }
+    .preview { white-space:pre-wrap; font-size:calc(14px * var(--ts, 1)); background:#e9f1ff; border-radius:14px; padding:10px 12px; margin-top:6px; }
     a { color:var(--navy); }
-    :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+    :focus-visible { outline:3px solid var(--navy); outline-offset:2px; box-shadow:0 0 0 5px #fff; }
+    header :focus-visible, #door .d-top :focus-visible, .btn.primary:focus-visible, .chip.on:focus-visible, .seg button.on:focus-visible { outline-color:var(--gold); box-shadow:none; }
     .row:focus-visible, .card.click:focus-visible { outline-offset:-3px; }
     #toast { display:flex; align-items:center; gap:12px; width:max-content; max-width:min(440px, calc(100vw - 32px)); }
     #toast button { flex:none; background:#fff; color:#1b1b1b; border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
-    .total { font-size:34px; font-weight:800; color:var(--navy); line-height:1.1; }
-    .lines { margin-top:8px; font-size:15px; }
+    .total { font-size:calc(34px * var(--ts, 1)); font-weight:800; color:var(--navy); line-height:1.1; }
+    .lines { margin-top:8px; font-size:calc(15px * var(--ts, 1)); }
     .lines div { display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px dashed #e3e6ec; }
     .lines div:last-child { border-bottom:0; }
     .err-text { color:var(--bad); }
@@ -155,34 +170,35 @@
     /* Door check-in screen (a tablet or phone at the door) */
     #door { position:fixed; inset:0; z-index:70; background:var(--bg); overflow:auto; -webkit-overflow-scrolling:touch; padding-bottom:80px; }
     #door .d-top { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:14px; background:var(--navy); color:#fff;
-                   padding:calc(12px + env(safe-area-inset-top)) 18px 12px; border-bottom:4px solid var(--gold); }
+                   padding:calc(12px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 12px calc(18px + env(safe-area-inset-left));
+                   border-bottom:4px solid var(--gold); }
     #door .d-t { flex:1; min-width:0; }
-    #door .d-lodge { font-size:13px; opacity:.8; }
-    #door .d-ev { font-size:22px; font-weight:800; line-height:1.2; }
-    #door .d-sub { font-size:14px; opacity:.85; }
-    #door .d-net { font-size:13px; color:#ffd27a; font-weight:600; margin-top:2px; }
+    #door .d-lodge { font-size:calc(13px * var(--ts, 1)); opacity:.8; }
+    #door .d-ev { font-size:calc(22px * var(--ts, 1)); font-weight:800; line-height:1.2; }
+    #door .d-sub { font-size:calc(14px * var(--ts, 1)); opacity:.85; }
+    #door .d-net { font-size:calc(13px * var(--ts, 1)); color:#ffd27a; font-weight:600; margin-top:2px; }
     #door .d-count { text-align:center; line-height:1.1; flex:none; }
-    #door .d-count b { display:block; font-size:34px; }
-    #door .d-count span { font-size:12px; opacity:.85; }
-    #door .d-warn { background:var(--warnbg); color:#6b5208; padding:8px 18px; font-size:14px; }
+    #door .d-count b { display:block; font-size:calc(34px * var(--ts, 1)); }
+    #door .d-count span { font-size:calc(12px * var(--ts, 1)); opacity:.85; }
+    #door .d-warn { background:var(--warnbg); color:#6b5208; padding:8px 18px; font-size:calc(14px * var(--ts, 1)); }
     #door .d-main { max-width:1100px; margin:0 auto; padding:18px; }
-    #door h1 { font-size:26px; color:var(--navy); margin:4px 0 14px; text-align:center; }
-    #door #dFind { font-size:22px; padding:14px 16px; border-radius:12px; border:2px solid var(--line); }
+    #door h1 { font-size:calc(26px * var(--ts, 1)); color:var(--navy); margin:4px 0 14px; text-align:center; }
+    #door #dFind { font-size:calc(22px * var(--ts, 1)); padding:14px 16px; border-radius:12px; border:2px solid var(--line); }
     #door .d-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; margin-top:14px; }
-    #door .d-name { font:inherit; font-size:19px; font-weight:700; text-align:left; padding:14px 16px; min-height:64px; border-radius:12px;
+    #door .d-name { font:inherit; font-size:calc(19px * var(--ts, 1)); font-weight:700; text-align:left; padding:14px 16px; min-height:64px; border-radius:12px;
                     border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; display:flex; flex-direction:column; justify-content:center; }
     #door .d-name.in { background:var(--okbg); border-color:#9fd3b0; color:var(--ok); }
-    #door .d-name small { font-size:13px; font-weight:600; margin-top:2px; }
-    #door .d-none, #door .d-foot { text-align:center; color:var(--muted); padding:18px; font-size:16px; }
+    #door .d-name small { font-size:calc(13px * var(--ts, 1)); font-weight:600; margin-top:2px; }
+    #door .d-none, #door .d-foot { text-align:center; color:var(--muted); padding:18px; font-size:calc(16px * var(--ts, 1)); }
     #door .d-pop { position:fixed; inset:0; z-index:3; background:rgba(10,20,40,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
     #door .d-card { background:#fff; border-radius:18px; padding:28px 24px; width:min(520px, 100%); text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); }
-    #door .d-card h2 { margin:0 0 6px; font-size:26px; color:var(--navy); }
-    #door .d-who { font-size:30px; font-weight:800; margin:6px 0 20px; }
-    #door .d-big { font-size:64px; color:var(--ok); line-height:1; margin-bottom:8px; }
+    #door .d-card h2 { margin:0 0 6px; font-size:calc(26px * var(--ts, 1)); color:var(--navy); }
+    #door .d-who { font-size:calc(30px * var(--ts, 1)); font-weight:800; margin:6px 0 20px; }
+    #door .d-big { font-size:calc(64px * var(--ts, 1)); color:var(--ok); line-height:1; margin-bottom:8px; }
     #door .d-btns { display:flex; gap:10px; flex-wrap:wrap; }
-    #door .d-btns .btn { flex:1 1 180px; font-size:20px; padding:16px; }
-    #door .d-notyou { margin-top:18px; background:none; border:0; color:var(--muted); text-decoration:underline; font:inherit; font-size:15px; cursor:pointer; }
-    #door .d-done { position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:2; font:inherit; font-size:13px; color:var(--muted);
+    #door .d-btns .btn { flex:1 1 180px; font-size:calc(20px * var(--ts, 1)); padding:16px; }
+    #door .d-notyou { margin-top:18px; background:none; border:0; color:var(--muted); text-decoration:underline; font:inherit; font-size:calc(15px * var(--ts, 1)); cursor:pointer; }
+    #door .d-done { position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:2; font:inherit; font-size:calc(13px * var(--ts, 1)); color:var(--muted);
                     border:1px solid var(--line); border-radius:20px; padding:9px 14px; background-color:#fff; cursor:pointer;
                     background-image:linear-gradient(var(--navy), var(--navy)); background-repeat:no-repeat; background-size:0% 100%;
                     user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
@@ -210,7 +226,7 @@
     return k;
   })();
   const LODGE = 'FOP Board';
-  const BOOT_ERROR = KEY ? '' : 'This page needs your private board app link. Make one in the lodge spreadsheet: FOP Tools > Board app for my phone & computer.';
+  const BOOT_ERROR = KEY ? '' : 'This page needs your private board app link. Ask another board member to send it to you (in the board app: Home > Send a board member their link), or make one in the lodge spreadsheet: FOP Tools > Board app for my phone & computer.';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const money = n => '$' + (Number(n) || 0).toFixed(2).replace(/\.00$/, '');
@@ -225,11 +241,22 @@
   // A "transient" error means the request may not have reached the sheet (no signal, Google busy). Entries
   // that hit one wait on this device and are sent again later (see the outbox below).
   function transient(msg) { const e = new Error(msg); e.transient = true; return e; }
-  function api(action, args) {
+  // The sheet answering "busy" (its lock was held too long) means nothing was saved: safe to send again later.
+  const BUSY_RE = /spreadsheet is busy right now|lock timeout|timed out waiting for (the )?lock/i;
+  let INFLIGHT = 0;
+  // The update check (added by build.js) won't reload the page while this is true.
+  window.fopBusy = () => INFLIGHT > 0 || draftHasText();
+  function api(action, args, opts) {
+    INFLIGHT++;
+    const fin = () => { INFLIGHT = Math.max(0, INFLIGHT - 1); };
+    return api1(action, args, opts).then(r => { fin(); return r; }, e => { fin(); if (!e.transient && BUSY_RE.test(e.message)) throw transient(e.message); throw e; });
+  }
+  function api1(action, args, opts) {
     if (!API_URL) return new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => bad(e && e.message ? e : new Error(String(e))))
       .boardApi(KEY, action, args || {}));
     const ctl = window.AbortController ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), 60000) : 0;
+    // Most answers take a few seconds. A send to everyone can take minutes, so it gets Google's full 6 minutes.
+    const timer = ctl ? setTimeout(() => ctl.abort(), (opts && opts.timeout) || 60000) : 0;
     return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl ? ctl.signal : undefined,
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({ api: 'board', k: KEY, action: action, args: args || {} }) })
@@ -246,9 +273,19 @@
   const CACHE_ID = 'fopBoardData', CACHE_TAG = KEY.slice(0, 16);
   function cacheLoad() {
     if (!API_URL || !KEY) return null;
-    try { const c = JSON.parse(localStorage.getItem(CACHE_ID) || 'null'); return c && c.tag === CACHE_TAG && c.d ? c : null; } catch (e) { return null; }
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE_ID) || 'null');
+      // The saved copy holds members' contact details: after 3 days without a refresh (a lost phone, say), drop it.
+      if (c && c.at && Date.now() - c.at > 3 * 864e5) { localStorage.removeItem(CACHE_ID); return null; }
+      return c && c.tag === CACHE_TAG && c.d ? c : null;
+    } catch (e) { return null; }
   }
-  function cacheSave(d) { if (API_URL) try { localStorage.setItem(CACHE_ID, JSON.stringify({ tag: CACHE_TAG, at: Date.now(), d: d })); } catch (e) {} }
+  // The copy kept on this device leaves out members' notes and consent records; it's shown only until the fresh data arrives.
+  function cacheSave(d) {
+    if (!API_URL) return;
+    const lite = Object.assign({}, d, { lite: true, members: (d.members || []).map(m => Object.assign({}, m, { notes: '', consent: '' })) });
+    try { localStorage.setItem(CACHE_ID, JSON.stringify({ tag: CACHE_TAG, at: Date.now(), d: lite })); } catch (e) {}
+  }
   function cacheClear() { try { localStorage.removeItem(CACHE_ID); } catch (e) {} }
   function stored(id) { try { return JSON.parse(localStorage.getItem(id) || 'null'); } catch (e) { return null; } }
   function store(id, v) { try { localStorage.setItem(id, JSON.stringify(v)); } catch (e) {} }
@@ -278,13 +315,17 @@
     if (loading) return loading;
     $('reload').classList.add('busy');
     loading = api('boot').then(d => {
-      D = d; loadedAt = Date.now(); offline = false; cacheSave(d); showHeader(d);
+      D = d; loadedAt = Date.now(); offline = false; cacheSave(d); showHeader(d); adoptOutbox();
       if (!quiet) render(); else softRender();
       setTimeout(flushOutbox, 0);
     }).catch(e => {
       if (/isn't valid/.test(e.message)) { cacheClear(); D = null; }
       if (e.transient && D) offline = true;
-      if (!quiet || !D) $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>'; else toast(e.message, true);
+      if (!quiet || !D) {
+        $('view').innerHTML = '<div class="card note err">' + esc(e.message) + '</div>' +
+          (e.transient || !D ? '<div class="btns"><button class="btn primary" id="retryLoad">Try again</button></div>' : '');
+        if ($('retryLoad')) $('retryLoad').onclick = () => { $('view').innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>'; load(); };
+      } else toast(e.message, true);
     }).finally(() => { loading = null; $('reload').classList.remove('busy'); updateSub(); });
     updateSub();
     return loading;
@@ -294,12 +335,28 @@
   // Entries made with no signal (a basement hall) wait in this device's outbox and go to the sheet when the
   // connection is back. Each carries an id, so the sheet records it once even if a send is repeated.
   const OUTBOX_ID = 'fopBoardOutbox', RECENT_ID = 'fopBoardRecent';
+  // Text size for this device (an installed app has no browser text-size menu): every font size in the page scales with --ts.
+  function textSize() { try { const n = Number(localStorage.getItem('fopTextSize')); return n >= 1 && n <= 1.5 ? n : 1; } catch (e) { return 1; } }
+  function setTextSize(n) {
+    try { localStorage.setItem('fopTextSize', String(n)); } catch (e) {}
+    document.documentElement.style.setProperty('--ts', String(n));
+  }
+  document.documentElement.style.setProperty('--ts', String(textSize()));
   function newCid() {
     const a = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(a);
     return Array.prototype.map.call(a, b => ('0' + b.toString(16)).slice(-2)).join('');
   }
   function outboxAll() { const l = stored(OUTBOX_ID); return Array.isArray(l) ? l : []; }
   function outboxItems() { return outboxAll().filter(x => x.tag === CACHE_TAG); }
+  // Entries still waiting from an older board link on this device (a new link was made). Your own are taken
+  // over by themselves; others' are shown with a button. Their resend IDs make sending them twice harmless.
+  function olderOutbox() { return outboxAll().filter(x => x.tag !== CACHE_TAG && !x.error); }
+  function adoptOutbox(all) {
+    if (!D || !D.me) return;
+    const take = x => x.tag !== CACHE_TAG && !x.error && (all || (x.by && x.by === D.me));
+    if (!outboxAll().some(take)) return;
+    outboxSet(l => l.map(x => (take(x) ? Object.assign({}, x, { tag: CACHE_TAG, by: D.me }) : x)));
+  }
   function outboxSet(fn) { store(OUTBOX_ID, fn(outboxAll())); }
   /**
    * Saves an entry. Resolves { result } once the sheet has it, or { queued: true } when there's no connection
@@ -310,7 +367,7 @@
     return api(action, args).then(r => { if (btn) working(btn, false); return { result: r }; }, e => {
       if (btn) working(btn, false);
       if (e.transient && API_URL) {
-        outboxSet(l => l.concat([{ id: newCid(), tag: CACHE_TAG, action: action, args: args, label: label, at: Date.now() }]));
+        outboxSet(l => l.concat([{ id: newCid(), tag: CACHE_TAG, by: (D && D.me) || '', action: action, args: args, label: label, at: Date.now() }]));
         offline = true; updateSub();
         return { queued: true };
       }
@@ -344,10 +401,14 @@
     next();
   }
   function outboxCard() {
-    const items = outboxItems();
-    if (!items.length) return '';
+    const items = outboxItems(), older = olderOutbox();
+    if (!items.length && !older.length) return '';
     const waiting = items.filter(x => !x.error), failed = items.filter(x => x.error);
     let h = '<div class="card warn">';
+    if (older.length) h += '<h3>' + older.length + (older.length === 1 ? ' entry' : ' entries') + ' from an older board link on this device</h3>' +
+      '<div class="small">' + older.map(x => esc(x.label) + ' <span class="muted">(' + esc(fmtWhen(x.at)) + (x.by ? ', ' + esc(x.by) : '') + ')</span>').join('<br>') + '</div>' +
+      '<div class="small muted" style="margin-top:6px">They were saved here before this link was made and haven\'t reached the sheet. Send them now if they\'re yours.</div>' +
+      '<div class="btns"><button class="btn sm" data-ob-adopt>Send them with my link</button></div>';
     if (waiting.length) h += '<h3>' + waiting.length + (waiting.length === 1 ? ' entry is' : ' entries are') + ' saved on this device, waiting to send</h3>' +
       '<div class="small">' + waiting.map(x => esc(x.label) + ' <span class="muted">(' + esc(fmtWhen(x.at)) + ')</span>').join('<br>') + '</div>' +
       '<div class="small muted" style="margin-top:6px">They go to the sheet on their own when the connection is back. The totals here don\'t include them yet.</div>' +
@@ -393,6 +454,7 @@
   /** Buttons inside the outbox and recent-entries cards. */
   function wireCards() {
     document.querySelectorAll('[data-ob-send]').forEach(b => b.onclick = () => { toast('Sending…'); flushOutbox(); });
+    document.querySelectorAll('[data-ob-adopt]').forEach(b => b.onclick = () => { adoptOutbox(true); toast('Sending…'); softRender(); flushOutbox(); });
     document.querySelectorAll('[data-ob-drop]').forEach(b => b.onclick = () => {
       if (!confirm('Remove this entry from this device? It was not saved to the sheet.')) return;
       outboxSet(l => l.filter(x => x.id !== b.dataset.obDrop)); render();
@@ -412,7 +474,9 @@
       t.appendChild(b);
     }
     t.className = err ? 'err' : ''; clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add('hidden'), action ? 10000 : err ? 6000 : 3200);
+    // An Undo stays up for 20 seconds, and doesn't go while a finger or the mouse is on it.
+    const hide = () => { if (t.matches(':hover')) { toastTimer = setTimeout(hide, 2000); return; } t.classList.add('hidden'); };
+    toastTimer = setTimeout(hide, action ? 20000 : err ? 8000 : 3200);
   }
   let sheetFrom = null, sheetLeave = null;
   /** Runs (once) what the screen in the sheet asked to do before it goes away, e.g. save the minutes. */
@@ -441,6 +505,36 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(CLICKABLE)) { e.preventDefault(); e.target.click(); }
   });
   function note(el, kind, text) { el.className = 'note ' + kind; el.textContent = text; el.classList.remove('hidden'); }
+
+  /*
+   * Screen readers: after anything is drawn, tie each label to its field, name search boxes that only have
+   * placeholder text, and say which choice button (chips, Email/Text, Yes/Maybe/No) is picked and which tab is open.
+   */
+  function fixA11y() {
+    document.querySelectorAll('label:not([for])').forEach(l => {
+      if (l.querySelector('input,select,textarea')) return;   // the label wraps its field
+      let el = l.nextElementSibling;
+      if (el && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el = el.querySelector('input,select,textarea') || el;
+      if (el && el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) l.htmlFor = el.id;
+      else if (el && /\b(seg|chips)\b/.test(el.className)) {
+        if (!l.id) l.id = 'lbl' + (++a11yN);
+        el.setAttribute('role', 'group'); el.setAttribute('aria-labelledby', l.id);
+      }
+    });
+    document.querySelectorAll('input[placeholder]:not([aria-label]), textarea[placeholder]:not([aria-label])').forEach(i => {
+      if (!(i.id && document.querySelector('label[for="' + i.id + '"]'))) i.setAttribute('aria-label', i.placeholder);
+    });
+    document.querySelectorAll('.chip, .seg button').forEach(b => {
+      if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.classList.contains('on') ? 'true' : 'false');
+    });
+    document.querySelectorAll('nav.tabs button').forEach(b => {
+      if (b.classList.contains('on')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  let a11ySoon = false, a11yN = 0;
+  const a11yRun = () => { if (!a11ySoon) { a11ySoon = true; requestAnimationFrame(() => { a11ySoon = false; fixA11y(); }); } };
+  // Child changes and class changes (a chip turned on) both re-check; fixA11y only sets other attributes, so it doesn't loop.
+  new MutationObserver(a11yRun).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   function working(btn, on, label) {
     if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spin"></span> ' + esc(label || 'Working…'); btn.disabled = true; }
     else { btn.innerHTML = btn.dataset.label || btn.innerHTML; btn.disabled = false; }
@@ -481,8 +575,37 @@
   function shortcutUrl() { return 'shortcuts://run-shortcut?name=' + encodeURIComponent(D.shortcutName); }
   function textsButton(n) {
     return IOS
-      ? '<a class="btn green wide" href="' + esc(shortcutUrl()) + '">Send ' + n + ' text' + (n === 1 ? '' : 's') + ' now (runs ' + esc(D.shortcutName) + ')</a>'
-      : '<div class="hint">Run the <b>' + esc(D.shortcutName) + '</b> shortcut on the iPhone to send ' + (n === 1 ? 'it' : 'them') + '.</div>';
+      ? '<a class="btn green wide" href="' + esc(shortcutUrl()) + '">Send ' + n + ' text' + (n === 1 ? '' : 's') + ' now (runs ' + esc(D.shortcutName) + ')</a>' +
+        '<div class="hint" style="margin-top:6px">This works only on the iPhone that has the <b>' + esc(D.shortcutName) + '</b> shortcut set up ' +
+        '(the one that sends lodge texts). On any other phone, let the person with that iPhone know.</div>'
+      : '<div class="hint">The person with the lodge texting iPhone sends ' + (n === 1 ? 'it' : 'them') + ' by running the <b>' + esc(D.shortcutName) +
+        '</b> shortcut. Let them know.</div>';
+  }
+
+  /* ---------- someone replied STOP ---------- */
+  // Texts from the iPhone don't come back through the app, so a board member records a STOP reply here.
+  function stopSheet() {
+    openSheet('Someone replied STOP', '<p class="small" style="margin-top:0">Texts sent from the iPhone don\'t record replies. When a member replies STOP, ' +
+      'or asks not to be texted, find them here. Their texts are turned off and any of their waiting texts are cancelled. The law requires this.</p>' +
+      '<label for="stopQ">Their name or cell number</label><input id="stopQ" type="search" autocomplete="off" enterkeyhint="search">' +
+      '<div id="stopList" style="margin-top:8px"></div><div id="stopMsg"></div>');
+    const draw = () => {
+      const q = $('stopQ').value.trim();
+      const list = q ? D.members.filter(m => m.textOk && personMatches(q, memberSearchText(m), [m.phone])).slice(0, 20) : [];
+      $('stopList').innerHTML = q && !list.length ? '<div class="hint">No one who gets texts matches that.</div>' : list.map(m =>
+        '<div class="row" tabindex="0" role="button" data-stop="' + esc(m.id) + '"><div class="main"><div class="name">' + esc(fullName(m)) +
+        '</div><div class="sub">' + esc(m.phone || '') + '</div></div><div class="right">Turn off texts</div></div>').join('');
+      document.querySelectorAll('[data-stop]').forEach(r => r.onclick = () => {
+        const m = memberById(r.dataset.stop);
+        if (!m || !confirm('Turn off texts for ' + fullName(m) + '?')) return;
+        api('optOut', { memberId: m.id }).then(o => {
+          closeSheet(); load(true);
+          toast('Texts are off for ' + o.name + '.' + (o.cancelled ? ' ' + o.cancelled + ' waiting text' + (o.cancelled === 1 ? ' was' : 's were') + ' cancelled.' : ''));
+        }).catch(e => note($('stopMsg'), 'err', e.message));
+      });
+    };
+    $('stopQ').oninput = draw;
+    setTimeout(() => $('stopQ').focus(), 50);
   }
 
   /* ---------- member picker (search box + results) ---------- */
@@ -511,7 +634,7 @@
     c.last = c.first + c.tickets - 1;
     return c;
   }
-  function payMethods() { return D.payMethods || ['Cash', 'Check', 'Venmo', 'PayPal', 'Card', 'Other']; }
+  function payMethods() { return D.payMethods || ['Cash', 'Check', 'Card', 'Venmo', 'Zelle', 'PayPal', 'Payroll deduction', 'Other']; }
   /** Same reading as the sheet's: "101-120, 135" -> sorted list; null = words, not numbers; throws on a bad range. */
   function parseNums(s, lo, hi) {
     let t = String(s || '').toLowerCase().trim();
@@ -631,17 +754,26 @@
   function renderHome() {
     const c = D.counts, dues = D.dues, rf = D.raffle, tx = D.texts;
     let h = outboxCard();
+    if (D.tzWarning) h += '<div class="card warn"><h3>Dates may be a day off</h3><div class="small">' + esc(D.tzWarning) + '</div></div>';
+    // Opened in a browser tab, not as an installed app: offer to install, until "Not now".
+    const installed = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (API_URL && !installed && !stored('fopInstallHidden')) {
+      h += '<div class="card"><h3>Put this app on your home screen</h3><div class="small">It opens like any other app, works in a hall with no signal, ' +
+        'and keeps you signed in.</div><div class="btns"><button class="btn sm primary" id="instShow">Show me how</button>' +
+        '<button class="btn sm" id="instHide">Not now</button></div></div>';
+    }
     if (D.smsProvider === 'iphone' && (tx.waiting || tx.stuck)) {
       h += '<div class="card warn">';
       if (tx.waiting) h += '<h3>' + tx.waiting + ' text' + (tx.waiting === 1 ? '' : 's') + ' waiting to go out</h3>' + textsButton(tx.waiting) +
-        '<div class="btns"><button class="btn sm danger" id="cancelTexts">Cancel the waiting texts</button></div>';
+        '<div class="btns"><button class="btn sm danger" id="cancelTexts">Cancel the waiting texts</button><button class="btn sm" data-stopreply="1">Someone replied STOP</button></div>';
       if (tx.stuck) h += '<h3 style="margin-top:' + (tx.waiting ? 14 : 0) + 'px">' + tx.stuck + ' picked up by the iPhone but not confirmed</h3>' +
         '<div class="small">The Shortcut probably stopped part way, so some may have gone out already.</div>' +
         '<div class="btns"><button class="btn sm" id="requeue">Put them back in the queue</button></div>';
       h += '</div>';
     }
     h += '<div class="grid">' +
-      act('send', 'Send a message', 'q-send') + act('raffle', 'Raffle tickets', 'q-raffle') + act('dues', 'Record dues', 'q-dues') +
+      act('send', 'Send a message', 'q-send') + act('raffle', 'Raffle tickets', 'q-raffle') +
+      (D.dues.years.length ? act('dues', 'Record dues', 'q-dues') : '') +
       act('events', 'New event', 'q-event') + act('search', 'Find a member', 'q-find') + act('plus', 'Add a member', 'q-add') + '</div>';
 
     const mt = moneyToday();
@@ -660,7 +792,8 @@
       '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today && !e.cancelled ? ' <span class="pill gold">Today</span>' : '') +
       '</div><div class="sub">' + esc([e.date, e.time].filter(Boolean).join(' at ')) + '</div></div><div class="right">' +
       (e.cancelled ? '<span class="pill bad">Cancelled</span>' : '<b>' + e.yes + '</b> yes' +
-      (e.heads > e.yes ? ' (' + e.heads + ')' : '') + '<div class="sub">' + e.noReply + ' no reply</div>') + '</div></div>').join('')
+      (e.heads > e.yes ? ' <span class="hint">+ ' + (e.heads - e.yes) + ' guest' + (e.heads - e.yes === 1 ? '' : 's') + '</span>' : '') +
+      '<div class="sub">' + e.noReply + ' no reply</div>') + '</div></div>').join('')
       : '<div class="muted small">No upcoming events. <a href="#" id="hNewEv">Create one</a></div>') + '</div>';
 
     h += '<div class="card"><h3>Members</h3><div class="stats">' + stat(c.current, 'current members') + stat(c.email, 'can be emailed') +
@@ -680,7 +813,12 @@
       : '<div class="muted small">Nothing sent yet.</div>') + '</div>';
 
     h += '<div class="card small muted">' + (D.smsProvider === 'iphone' ? 'Last text sent: ' + esc(D.texts.lastSent || 'none yet') + ' · ' : '') +
-      'Emails left today: ' + D.emailQuota + ' · <a href="#" id="install">Put this app on your phone or computer</a></div>';
+      'Emails left today: ' + D.emailQuota + ' · <a href="#" id="install">Put this app on your phone or computer</a>' +
+      (D.smsProvider === 'iphone' ? ' · <a href="#" data-stopreply="1">Someone replied STOP to a text?</a>' : '') +
+      (API_URL ? ' · <a href="#" id="teamLinks">Send a board member their link</a> · <a href="#" id="signOut">Sign out of this device</a>' : '') +
+      '<div style="margin-top:8px" role="group" aria-label="Text size">Text size: ' +
+      [['1', 'Normal'], ['1.15', 'Larger'], ['1.3', 'Largest']].map(x => '<a href="#" data-ts="' + x[0] + '"' +
+        (String(textSize()) === x[0] ? ' aria-current="true" style="font-weight:700"' : '') + '>' + x[1] + '</a>').join(' · ') + '</div></div>';
     $('view').innerHTML = h;
 
     const on = (id, fn) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); fn(); }; };
@@ -698,9 +836,25 @@
     wireCards();
     document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
     document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => doorScreen(b.dataset.door));
+    document.querySelectorAll('[data-stopreply]').forEach(b => b.onclick = e => { e.preventDefault(); stopSheet(); });
+    document.querySelectorAll('[data-ts]').forEach(b => b.onclick = e => { e.preventDefault(); setTextSize(Number(b.dataset.ts)); renderHome(); });
+    on('teamLinks', teamSheet);
+    on('instShow', installHelp);
+    on('instHide', () => { store('fopInstallHidden', 1); renderHome(); });
+    on('signOut', () => {
+      const n = outboxAll().filter(x => !x.error).length;
+      if (!confirm('Sign out of the board app on this device?\n\nThis removes your board link and the lodge data saved here.' +
+                   (n ? '\n\n' + n + ' entr' + (n === 1 ? 'y hasn\'t' : 'ies haven\'t') + ' reached the sheet yet and will be lost.' : '') +
+                   '\n\nTo use the app here again, open your private board link.')) return;
+      try {
+        Object.keys(localStorage).filter(k => /^fop/i.test(k)).forEach(k => localStorage.removeItem(k));
+        Object.keys(sessionStorage).filter(k => /^fop/i.test(k)).forEach(k => sessionStorage.removeItem(k));
+      } catch (e) {}
+      location.replace(location.pathname);
+    });
     on('cancelTexts', () => {
       if (!confirm('Cancel all ' + D.texts.waiting + ' waiting texts? The Shortcut will not send them.')) return;
-      api('cancelTexts').then(r => { toast('Canceled ' + r.canceled + ' texts.'); load(true); }).catch(e => toast(e.message, true));
+      api('cancelTexts').then(r => { toast('Cancelled ' + r.canceled + ' texts.'); load(true); }).catch(e => toast(e.message, true));
     });
     on('requeue', () => {
       if (!confirm('Put them back in the queue? Some members may get the same text twice.')) return;
@@ -718,7 +872,8 @@
       (!onPhone && myLink ? '<div class="qr" id="instQr" style="max-width:220px;margin:6px auto"></div>' : '') +
       '<ol class="small">' + (onPhone ? '<li>Make sure this page is open in <b>Safari</b>.</li>'
                                        : '<li>Point your iPhone <b>Camera</b> at this code and tap the link. It opens in Safari.</li>') +
-      '<li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>' +
+      '<li>Tap the <b>Share</b> button (a square with an arrow). On newer iPhones it may be under <b>&bull;&bull;&bull;</b> next to the address bar.</li>' +
+      '<li>Tap <b>Add to Home Screen</b> (scroll down the list if you don\'t see it), then <b>Add</b>.</li></ol>' +
       '<p class="small">After a send with texts, the green <b>Send texts now</b> button opens your <b>' + esc(D.shortcutName) + '</b> shortcut for you.</p>' +
       '<h3>Windows or Mac computer</h3><ol class="small"><li>Open this link in your <b>regular</b> Chrome or Edge window (Guest windows can\'t keep apps).</li>' +
       '<li><b>Chrome:</b> menu (&#8942;) &gt; <b>Cast, save, and share</b> &gt; <b>Install page as app</b>.</li>' +
@@ -737,7 +892,7 @@
     event: { n: 'Event', s: 'You\'re invited', b: 'Hello {first},\n\nYou and your family are invited! Details are below. Please RSVP so we can plan food and seating.\n\nFraternally,\nThe Board' },
     // {raffle} {price} {tickets} {grand} {prizes} {drawing} {place} come from Raffle > Raffle settings.
     raffle: { n: 'Raffle tickets', s: '{raffle}: {grand} grand prize, tickets {price}', noRsvp: true, flier: true,
-              b: 'Hello {first},\n\nGood news: our {raffle} tickets are finally in! We\'re selling {tickets} tickets at {price} each, and every ticket sold supports the lodge.\n\nI\'ve also created a flier that you can easily share if you\'d like. It\'s below, so feel free to pass it along to family, friends, and coworkers.\n\nGrand prize: {grand}\nAdditional prizes: {prizes}\nTickets: {price} each (only {tickets} available)\nDrawing: {drawing}\n{place}\n\nWant tickets? Just reply to this message and let me know how many you\'d like and how you\'d like to get them: pick them up at the next lodge meeting, have me drop them off, or have them mailed to you.\n\nNeed not be present to win. Must be 18 or older to purchase or win.\n\nFraternally,\nThe Secretary',
+              b: 'Hello {first},\n\nGood news: our {raffle} tickets are finally in! We\'re selling {tickets} tickets at {price} each, and every ticket sold supports the lodge.\n\nI\'ve also created a flier you can share with family, friends, and coworkers. Please send them the flier link near the bottom of this email instead of forwarding the email itself: its links are just for you.\n\nGrand prize: {grand}\nAdditional prizes: {prizes}\nTickets: {price} each (only {tickets} available)\nDrawing: {drawing}\n{place}\n\nWant tickets? Just reply to this message and let me know how many you\'d like and how you\'d like to get them: pick them up at the next lodge meeting, have me drop them off, or have them mailed to you.\n\nNeed not be present to win. Must be 18 or older to purchase or win.\n\nFraternally,\nThe Secretary',
               t: 'Raffle tickets are finally in! We\'re selling {tickets} tickets at {price} each. {grand} grand prize, plus {prizes}. Drawing {drawing}, {place}. Want tickets? Reply with how many and how you\'d like to get them (pick up at a meeting, drop-off, or mail). I\'ve also made a flier you can easily share, link below.' },
     raffleDue: { n: 'Raffle money due', s: '{raffle}: your ticket balance', noRsvp: true, aud: 'raffle_owes',
                  b: 'Hello {first},\n\nThank you for selling {raffle} tickets for the lodge! Our records show a balance for the tickets you have, shown below.\n\nPlease bring the money, and any tickets you couldn\'t sell, to the next lodge meeting, or reply to let us know how you\'d like to settle up. The drawing is {drawing}.\n\nFraternally,\nThe Secretary',
@@ -754,7 +909,16 @@
   };
   const DRAFT_DEFAULT = () => ({ email: true, text: false, aud: 'all', statuses: ['Active'], group: '', year: '', ev: '', member: '', testPhone: '',
                                  event: '', rsvp: true, profile: false, flier: '', subject: '', body: '', textBody: '' });
-  let DRAFT = null, lastResult = null;
+  // The draft is kept on this device too, so an app update or iOS reloading the app doesn't lose it.
+  const DRAFT_ID = 'fopDraft_' + CACHE_TAG;
+  let DRAFT = (function () { const d = stored(DRAFT_ID); return d && typeof d === 'object' ? Object.assign(DRAFT_DEFAULT(), d) : null; })(), lastResult = null;
+  function draftHasText() { return !!(DRAFT && [DRAFT.subject, DRAFT.body, DRAFT.textBody].some(x => String(x || '').trim())); }
+  let draftTimer = 0;
+  function saveDraftSoon() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { if (DRAFT && draftHasText()) store(DRAFT_ID, DRAFT); else { try { localStorage.removeItem(DRAFT_ID); } catch (e) {} } }, 400);
+  }
+  ['input', 'change', 'click'].forEach(t => document.addEventListener(t, () => { if (TAB === 'send') saveDraftSoon(); }, true));
   function sendTo(preset) { DRAFT = Object.assign(DRAFT_DEFAULT(), preset || {}); lastResult = null; closeSheet(); go('send'); }
 
   function renderSend() {
@@ -817,7 +981,8 @@
       d.subject = $('sSubject').value; d.body = $('sBody').value; d.textBody = $('sTextBody').value; preview();
     });
     $('sSend').onclick = doSend;
-    $('sClear').onclick = () => { if (confirm('Clear the subject, message and choices?')) { DRAFT = DRAFT_DEFAULT(); lastResult = null; renderSend(); } };
+    $('sClear').onclick = () => { if (confirm('Clear the subject, message and choices?')) { DRAFT = DRAFT_DEFAULT(); lastResult = null; saveDraftSoon(); renderSend(); } };
+    document.querySelectorAll('[data-stopreply]').forEach(b => b.onclick = e => { e.preventDefault(); stopSheet(); });
     audMore(); count(); preview(); if (d.flier) flierPreview();
   }
 
@@ -969,7 +1134,8 @@
     if (!file) return;
     const btn = $('sUpload'); working(btn, true, ''); $('sSend').disabled = true;
     $('sFlierBox').classList.remove('hidden'); $('sFlierInfo').textContent = 'Uploading ' + file.name + '…';
-    prepareFlier(file).then(f => api('uploadFlier', { file: { name: f.name, mimeType: f.type, data: f.data } }).then(r => {
+    prepareFlier(file).then(f => api('uploadFlier', { file: { name: f.name, mimeType: f.type, data: f.data },
+                                                      cid: 'fl' + String(file.size) + String(file.lastModified || 0) + file.name.length }).then(r => {
       D.fliers = r.fliers; DRAFT.flier = r.code; renderSend(); toast('Flier added.');
     })).catch(e => { working(btn, false); $('sSend').disabled = false; $('sFlierInfo').textContent = e.message; });
   }
@@ -984,19 +1150,31 @@
     const btn = $('sSend'); working(btn, true, 'Sending… keep this open');
     const p = { channels: { email: d.email, text: d.text }, audience: a, subject: d.subject, body: d.body, textBody: d.textBody,
                 eventId: d.event, includeRsvp: d.rsvp, includeProfile: d.profile, flier: d.flier };
-    api('send', { p: p }).then(r => {
+    // The same message sent again (after a lost answer) carries the same id, so the sheet sends it only once.
+    const sig = JSON.stringify(p);
+    if (!d.cid || d.cidFor !== sig) { d.cid = newCid(); d.cidFor = sig; }
+    p.cid = d.cid;
+    api('send', { p: p }, { timeout: 400000 }).then(r => {
+      delete d.cid; delete d.cidFor;
       let s = r.emails + ' email' + (r.emails === 1 ? '' : 's') + ' sent.';
       if (r.texts) s += ' ' + r.texts + ' texts sent.';
-      if (r.optedOut) s += '\n' + r.optedOut + ' member(s) had opted out of texts and were set to Text OK = No.';
+      if (r.optedOut) s += '\n' + r.optedOut + ' member(s) had replied STOP before, so their texts are now turned off.';
       if (r.problems.length) s += '\n\nProblems:\n' + r.problems.join('\n');
       const test = a.type === 'me';
       lastResult = '<div class="card ' + (r.problems.length ? 'warn' : '') + '"><h3>' + (test ? 'Test sent to you: ' : 'Sent: ') + esc(d.subject || '(no subject)') + '</h3><div style="white-space:pre-wrap">' + esc(s) + '</div>' +
-        (r.queued ? '<div style="margin-top:10px"><b>' + r.queued + ' text' + (r.queued === 1 ? ' is' : 's are') + ' waiting for the iPhone.</b></div><div class="btns">' + textsButton(r.queued) + '</div>' : '') +
+        (r.queued ? '<div style="margin-top:10px"><b>' + r.queued + ' text' + (r.queued === 1 ? ' is' : 's are') + ' waiting for the iPhone.</b></div><div class="btns">' + textsButton(r.queued) + '</div>' +
+          '<div class="hint" style="margin-top:6px">Watch the iPhone for replies. If anyone replies STOP, <a href="#" data-stopreply="1">turn off their texts</a>.</div>' : '') +
         (test ? '<div class="hint" style="margin-top:8px">Your message is still below. When it looks right, change <b>Send to</b> and tap Send.</div>' : '') + '</div>';
       if (!test) DRAFT = DRAFT_DEFAULT();
+      saveDraftSoon();
       TAB = 'send'; render(); window.scrollTo(0, 0);
       load(true);
-    }).catch(e => { working(btn, false); note($('sMsg'), 'err', e.message); });
+    }).catch(e => {
+      working(btn, false);
+      note($('sMsg'), 'err', e.transient
+        ? 'We lost touch with the spreadsheet while sending, so it may still be going out. Check Recent messages on Home, or tap Send again: the same message won\'t be sent twice.'
+        : e.message);
+    });
   }
 
   /* =====================================================================
@@ -1272,7 +1450,8 @@
         (m.status !== 'Active' ? ' <span class="pill">' + esc(m.status) + '</span>' : '') + (o ? ' <span class="pill bad">owes ' + money(o) + '</span>' : '') +
         '</div><div class="sub">' + esc([m.phone, m.email].filter(Boolean).join(' · ') || 'No contact info') + '</div></div>' +
         '<div class="right small">' + (m.textOk ? '<span class="pill ok">Text</span>' : '') + (m.email && m.emailOk ? '<span class="pill ok">Email</span>' : '') + '</div></div>';
-    }).join('') || '<div class="empty">No members match.</div>';
+    }).join('') || (D.members.length ? '<div class="empty">No members match. Try part of a name or a phone number.</div>'
+      : '<div class="empty">No members yet. Tap <b>Add a member</b> to add the first one, or add them in the Members tab of the lodge spreadsheet.</div>');
     $('mList').querySelectorAll('[data-id]').forEach(r => r.onclick = () => memberDetail(r.dataset.id));
   }
   function memberDetail(id) {
@@ -1310,6 +1489,8 @@
     $('dEdit').onclick = () => memberForm(m.id);
   }
   function memberForm(id) {
+    // The device copy has no notes: editing from it could blank them, so wait for the fresh data.
+    if (id && D.lite) { toast(offline ? 'No connection: members can be edited once the app has loaded from the sheet.' : 'Still loading the latest details. Try again in a moment.', true); load(true); return; }
     const m = id ? memberById(id) : { first: '', last: '', email: '', phone: '', status: 'Active', groups: '', notes: '', emailOk: true, textOk: false };
     const h = '<div class="two"><div><label class="f">First name</label><input type="text" id="eFirst" value="' + esc(m.first) + '"></div>' +
       '<div><label class="f">Last name</label><input type="text" id="eLast" value="' + esc(m.last) + '"></div></div>' +
@@ -1321,14 +1502,28 @@
       '<div class="checks" style="margin-top:12px"><label><input type="checkbox" id="eEmailOk"' + (m.emailOk ? ' checked' : '') + '> Send lodge emails</label>' +
       '<label><input type="checkbox" id="eTextOk"' + (m.textOk ? ' checked' : '') + '> Send lodge texts <span class="hint">(only if they agreed)</span></label></div>' +
       '<div id="eConsentWrap" class="hidden"><label class="f">How did they agree to texts?</label><input type="text" id="eConsent" placeholder="e.g. verbal at Dec meeting"></div>' +
-      '<div class="btns"><button class="btn primary wide" id="eSave">' + (id ? 'Save changes' : 'Add member') + '</button></div><div id="eMsg" class="note hidden"></div>';
+      '<div class="btns"><button class="btn primary wide" id="eSave">' + (id ? 'Save changes' : 'Add member') + '</button></div><div id="eMsg" class="note hidden"></div>' +
+      (id ? '<div class="card" style="margin-top:14px"><h3>Their private link</h3><div class="small">Each member\'s emails and texts carry links that are only for them. ' +
+        'If they forwarded one, or think someone else has it, make a new one: the old links stop working, and the next lodge email has the new one.</div>' +
+        '<div class="btns"><button class="btn sm" id="eNewLink">Make a new private link</button></div></div>' : '');
     openSheet(id ? 'Edit ' + fullName(m) : 'Add a member', h);
+    if ($('eNewLink')) $('eNewLink').onclick = () => {
+      if (!confirm('Make a new private link for ' + fullName(m) + '?\n\nThe links in emails and texts they already have will stop working.')) return;
+      const b = $('eNewLink'); working(b, true, 'Making…');
+      api('newMemberLink', { memberId: id }).then(r => { working(b, false); toast('New private link made for ' + r.name + '. Their old links are off.'); })
+        .catch(e => { working(b, false); note($('eMsg'), 'err', e.message); });
+    };
     const consentToggle = () => $('eConsentWrap').classList.toggle('hidden', !($('eTextOk').checked && !m.textOk));
     $('eTextOk').onchange = consentToggle; consentToggle();
+    const readForm = () => ({ first: $('eFirst').value, last: $('eLast').value, phone: $('ePhone').value, email: $('eEmail').value,
+                              status: $('eStatus').value, groups: $('eGroups').value, notes: $('eNotes').value,
+                              emailOk: $('eEmailOk').checked, textOk: $('eTextOk').checked });
+    // What the form showed at the start: only the fields changed here are saved (someone else may be editing too).
+    const orig = id ? readForm() : null;
+    const addCid = id ? '' : newCid();
     $('eSave').onclick = () => {
-      const p = { id: id || '', first: $('eFirst').value, last: $('eLast').value, phone: $('ePhone').value, email: $('eEmail').value,
-                  status: $('eStatus').value, groups: $('eGroups').value, notes: $('eNotes').value, emailOk: $('eEmailOk').checked,
-                  textOk: $('eTextOk').checked, consentNote: $('eConsent').value };
+      const p = Object.assign(readForm(), { id: id || '', consentNote: $('eConsent').value });
+      if (orig) p.orig = orig; else p.cid = addCid;
       const btn = $('eSave'); working(btn, true, 'Saving…');
       api('member', { p: p }).then(r => {
         toast(r.added ? 'Added ' + p.first + ' ' + p.last + ' (' + r.id + ').' : r.changed ? 'Saved.' : 'Nothing changed.');
@@ -1340,6 +1535,31 @@
         closeSheet(); memberDetail(r.id); load(true);
       }).catch(e => { working(btn, false); note($('eMsg'), 'err', e.message); });
     };
+  }
+
+  /* ---------- board links for other board members ---------- */
+  function teamSheet() {
+    openSheet('Send a board member their link', '<div class="empty"><span class="spin"></span> Loading…</div>');
+    const draw = t => {
+      const others = t.people.filter(p => p.email !== t.me);
+      $('shBody').innerHTML = '<p class="small" style="margin-top:0">Board members are the editors of the lodge spreadsheet. ' +
+        'Their private link to this app goes to their email only. To add someone, share the spreadsheet with them as an editor first.</p>' +
+        (others.length ? others.map(p => '<div class="row"><div class="main"><div class="name">' + esc(p.email) + '</div><div class="sub">' +
+          (p.hasLink ? 'Has a link · last used ' + esc(p.last) : 'No link yet') + '</div></div>' +
+          '<button class="btn sm" data-invite="' + esc(p.email) + '" data-has="' + (p.hasLink ? 1 : 0) + '">' + (p.hasLink ? 'Send a new link' : 'Send their link') + '</button></div>').join('')
+          : '<div class="empty">No other editors yet. Share the lodge spreadsheet with a board member as an editor, then come back here.</div>') +
+        '<div id="tMsg" class="note hidden"></div>';
+      $('shBody').querySelectorAll('[data-invite]').forEach(b => b.onclick = () => {
+        const email = b.dataset.invite;
+        if (b.dataset.has === '1' && !confirm('Send ' + email + ' a new link?\n\nTheir current link stops working.')) return;
+        working(b, true, 'Sending…');
+        api('boardInvite', { email: email }).then(r => {
+          working(b, false); note($('tMsg'), 'ok', 'Sent to ' + r.email + '.' + (r.replaced ? ' Their old link is off.' : ''));
+          api('boardTeam', {}).then(draw).catch(() => {});
+        }).catch(e => { working(b, false); note($('tMsg'), 'err', e.message); });
+      });
+    };
+    api('boardTeam', {}).then(draw).catch(e => { $('shBody').innerHTML = '<div class="note err">' + esc(e.message) + '</div>'; });
   }
 
   /* ---------- dues payment ---------- */
@@ -1377,6 +1597,7 @@
         if (o.queued) { softRender(); queuedToast(); return; }
         const r = o.result;
         remember(r.undo, label); softRender(); load(true);
+        if (r.warning) { toast(r.name + ': ' + r.warning, true); return; }
         toast(r.name + ': ' + (r.balance > 0 ? 'still owes ' + money2(r.balance) : 'paid in full') + '.', false, undoAction(r.undo));
       }).catch(() => {});
     };
@@ -1431,15 +1652,16 @@
                             location: $('nLoc').value, details: $('nDetails').value, rsvpBy: $('nRsvpBy').value });
     if (old) {
       $('nBack').onclick = () => { openSheet(old.title, ''); drawEvent(old); };
+      const orig = fields();   // only the fields changed here are saved (someone else may be changing it too)
       $('nSave').onclick = () => {
-        const ev = Object.assign(fields(), { id: old.id });
+        const ev = Object.assign(fields(), { id: old.id, orig: orig });
         working($('nSave'), true, 'Saving…');
         api('editEvent', { ev: ev }).then(r => {
           openSheet(r.event.title, ''); load(true);
           if (!r.changed.length) { drawEvent(r.event); toast('Nothing changed.'); return; }
           drawEvent(r.event, { changed: r.changed, before: old });
-          const undo = Object.assign({ id: old.id, title: old.title, date: old.ymd, time: old.time, location: old.location, details: old.details, rsvpBy: old.rsvpByYmd });
-          toast('Saved.', false, { label: 'Undo', fn: () => api('editEvent', { ev: undo }).then(u => {
+          if (!r.undo) { toast('Saved.'); return; }
+          toast('Saved.', false, { label: 'Undo', fn: () => api('undo', { id: r.undo }).then(u => {
             toast('Changed back.'); load(true);
             if (!$('sheet').classList.contains('hidden') && $('xEdit') && $('shTitle').textContent === r.event.title) { $('shTitle').textContent = u.event.title; drawEvent(u.event); }
           }).catch(e => toast(e.message, true)) });
@@ -1447,10 +1669,11 @@
       };
       return;
     }
+    const newEventCid = newCid();   // the same for every try on this form: a retry can't make the event twice
     const save = announce => {
       const ev = fields();
       const btn = announce ? $('nSaveSend') : $('nSave'); working(btn, true, 'Saving…');
-      api('createEvent', { ev: ev }).then(r => {
+      api('createEvent', { ev: ev, cid: newEventCid }).then(r => {
         toast('Event created.');
         return load(true).then(() => {
           if (announce) sendTo({ event: r.id, subject: ev.title, body: TEMPLATES.event.b, rsvp: D.rsvpReady });
@@ -1476,6 +1699,28 @@
     return L;
   }
   /** notice = { changed, before } right after an edit: offers to tell members what changed. */
+  /** The event's actions: the two or three that matter today up front, the rest under "More". The ids stay the same. */
+  function eventButtons(ev, live, canSet, hasMin) {
+    const minDraft = !!stored(minutesKey(ev.id));
+    const b = {
+      ann: live && !ev.past ? '<button class="btn primary" id="xAnn">Announce</button>' : '',
+      rem: live && !ev.past ? '<button class="btn" id="xRem">Remind non-responders</button>' : '',
+      rs: canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '',
+      qr: live ? '<button class="btn" id="xQr">Check-in QR</button>' : '',
+      in: live ? '<button class="btn" id="xIn">Check someone in</button>' : '',
+      door: live ? '<button class="btn" id="xDoor">Door check-in screen</button>' : '',
+      min: live || hasMin ? '<button class="btn" id="xMin">' + (hasMin ? 'Minutes' : 'Take minutes') + (minDraft ? ' (not saved yet)' : '') + '</button>' : '',
+      edit: '<button class="btn" id="xEdit">Edit</button>',
+      cancel: live && !ev.past ? '<button class="btn danger" id="xCancel">Cancel event</button>' : '',
+    };
+    const first = ev.today ? ['door', 'in', 'min'] : ev.past ? ['min', 'in', 'edit'] : ['ann', 'rem', 'rs'];
+    if (minDraft && first.indexOf('min') === -1) first.push('min');
+    const top = first.map(k => b[k]).filter(Boolean);
+    const rest = Object.keys(b).filter(k => first.indexOf(k) === -1).map(k => b[k]).filter(Boolean);
+    return '<div class="btns">' + top.join('') + '</div>' +
+      (rest.length ? '<details class="more"><summary>More for this event</summary><div class="btns">' + rest.join('') + '</div></details>' : '');
+  }
+
   function drawEvent(ev, notice) {
     const live = !ev.cancelled;
     const shown = notice && live ? changeLines(notice.before, ev, notice.changed) : [];
@@ -1484,10 +1729,15 @@
       '<button class="btn" id="xTellAll">Message all members</button>';
     // Before the event, a name can be tapped to change that member's RSVP (they emailed or called instead).
     const canSet = !ev.past && live;
-    const who = x => (canSet && x.id ? '<button type="button" class="rs-name" data-rs="' + esc(x.id) + '">' + esc(x.name) + '</button>' : esc(x.name));
-    const names = list => list.map(x => who(x) + (x.guests ? ' <span class="hint">+' + x.guests + '</span>' : '') +
-      (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '') +
-      (x.setBy ? ' <span class="hint">(set by ' + esc(x.setBy.split('@')[0]) + ')</span>' : '')).join('<br>') || '<span class="muted">None</span>';
+    // Each name is a full-height row (easy to tap), with guests, comment and who set it on the same row.
+    const names = list => list.map(x => {
+      const extra = (x.guests ? ' <span class="hint">+' + x.guests + ' guest' + (x.guests === 1 ? '' : 's') + '</span>' : '') +
+        (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '') +
+        (x.setBy ? ' <span class="hint">(set by ' + esc(x.setBy.split('@')[0]) + ')</span>' : '');
+      return canSet && x.id
+        ? '<button type="button" class="rs-name" data-rs="' + esc(x.id) + '" aria-label="Change ' + esc(x.name) + '\'s RSVP"><span class="nm">' + esc(x.name) + '</span>' + extra + '</button>'
+        : '<div class="rs-static">' + esc(x.name) + extra + '</div>';
+    }).join('') || '<span class="muted">None</span>';
     const heads = ev.yes.reduce((n, x) => n + 1 + x.guests, 0);
     const hasMin = !!(ev.minutes && ev.minutes.rev);
     let h = (!live ? '<div class="card warn" style="margin:0 0 12px"><h3 style="margin:0 0 4px;color:var(--bad)">This event is cancelled</h3>' +
@@ -1497,13 +1747,9 @@
       (shown.length ? '<div class="card warn" style="margin:0 0 12px"><h3 style="margin:0 0 4px">Saved. Let people know about the change?</h3>' +
         '<div class="small">' + shown.map(esc).join('<br>') + '</div><div class="btns">' + tell + '</div></div>' : '') +
       '<div class="muted">' + esc(ev.line) + '</div>' + (ev.details ? '<div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(ev.details) + '</div>' : '') +
-      '<div class="stats" style="margin-top:12px">' + stat(ev.yes.length + (heads > ev.yes.length ? ' (' + heads + ')' : ''), 'yes (with guests)') + stat(ev.maybe.length, 'maybe') +
-      stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
-      '<div class="btns">' + (live && !ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
-      (canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '') +
-      (live ? '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button><button class="btn" id="xDoor">Door check-in screen</button>' : '') +
-      (live || hasMin ? '<button class="btn" id="xMin">' + (hasMin ? 'Minutes' : 'Take minutes') + (stored(minutesKey(ev.id)) ? ' (not saved yet)' : '') + '</button>' : '') +
-      '<button class="btn" id="xEdit">Edit</button>' + (live && !ev.past ? '<button class="btn danger" id="xCancel">Cancel event</button>' : '') + '</div>' +
+      '<div class="stats" style="margin-top:12px">' + stat(ev.yes.length + (heads > ev.yes.length ? ' + ' + (heads - ev.yes.length) : ''), heads > ev.yes.length ? 'yes + guests' : 'yes') +
+      stat(ev.maybe.length, 'maybe') + stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
+      eventButtons(ev, live, canSet, hasMin) +
       (live ? '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
       '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' : '') +
       (canSet ? '<div id="xRsBox" class="hidden" style="margin-top:12px"><div id="xRsPick"></div><div id="xRsForm" class="hidden">' +
@@ -1585,11 +1831,14 @@
     let alive = true;
     minutesOpen = { id: ev.id, me: me };
     const current = () => !minutesOpen || minutesOpen.me === me || minutesOpen.id !== ev.id;   // not replaced by a newer screen
-    const st = { text: '', rev: 0, info: {}, dirty: false, busy: null, again: false, conflict: null, timer: 0 };
-    const flush = () => { if (st.dirty && !st.conflict) save(); };
+    const st = { text: '', rev: 0, info: {}, dirty: false, busy: null, again: false, conflict: null, timer: 0, keepT: 0 };
+    const flush = () => { keep(); if (st.dirty && !st.conflict) save(); };
     minutesFlush = flush;
     sheetLeave = () => { alive = false; if (minutesFlush === flush) minutesFlush = null; flush(); if (st.savedAny) load(true); };
+    // The copy on this phone is written a moment after typing stops (not on every key: minutes can be long),
+    // and right away when the screen closes or the app goes to the background.
     const keep = () => {
+      clearTimeout(st.keepT);
       if (!current()) return;
       if (st.dirty || st.conflict) store(KEYM, { text: st.text, rev: st.rev, at: Date.now() });
       else try { localStorage.removeItem(KEYM); } catch (e) {}
@@ -1598,8 +1847,10 @@
     const who = e => (!e ? '' : e === D.me ? 'you' : e.split('@')[0]);
     const savedLine = () => (st.info.updated ? 'Saved to the sheet ' + st.info.updated + (st.info.by ? ' by ' + who(st.info.by) : '') + '.' : 'Nothing saved yet.');
     const OFFLINE = 'No connection. Keep writing: the minutes are kept on this phone and saved to the sheet when the connection is back.';
+    const keepSoon = () => { clearTimeout(st.keepT); st.keepT = setTimeout(keep, 800); };
     function save() {
       clearTimeout(st.timer);
+      if (!current()) return Promise.resolve();   // a newer screen for these minutes took over: it has the latest draft
       if (st.busy) { st.again = true; return st.busy; }
       if (!st.dirty || st.conflict) return Promise.resolve();
       const sent = st.text;
@@ -1635,7 +1886,7 @@
       const box = $('mText');
       box.value = st.text; grow();
       box.oninput = () => {
-        st.text = box.value; st.dirty = true; keep(); grow();
+        st.text = box.value; st.dirty = true; keepSoon(); grow();
         if (!st.conflict) { clearTimeout(st.timer); st.timer = setTimeout(save, 2500); if (!st.busy) status('Typing… saves in a moment.'); }
       };
       const insert = (t, ownLine) => {
@@ -1729,16 +1980,53 @@
   // For a tablet or phone at the door: members find their own name and tap it. The rest of the board app (phone
   // numbers, dues) stays locked behind it until a board member holds "Done". It survives a reload, keeps the screen
   // awake where the browser allows, and with no signal keeps check-ins on the device until the connection is back.
+  // The door screen stays locked on this device until the code chosen when it was opened is typed in, even if
+  // the app is closed and opened again. The lock ends by itself at midnight, so a forgotten code isn't forever.
   const DOOR_ID = 'fopDoor';
+  function localDay() { const n = new Date(); return n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(); }
+  function doorSaved() { const d = stored(DOOR_ID); return d && d.id && d.pin && d.day === localDay() && d.tag === CACHE_TAG ? d : null; }
+  function doorForget() { try { localStorage.removeItem(DOOR_ID); sessionStorage.removeItem(DOOR_ID); } catch (e) {} }
+  function pinHash(pin) {
+    const data = new TextEncoder().encode('fopdoor:' + CACHE_TAG + ':' + pin);
+    return crypto.subtle.digest('SHA-256', data).then(b => Array.prototype.map.call(new Uint8Array(b), x => ('0' + x.toString(16)).slice(-2)).join(''));
+  }
+  function startDoor(eventId, evIn) {
+    const e0 = evIn || eventById(eventId);
+    if (!e0) { toast('That event wasn\'t found. Refresh and try again.', true); return; }
+    if (e0.cancelled) { toast(e0.title + ' is cancelled.', true); return; }
+    openSheet('Door check-in screen', '<p style="margin-top:0">Members tap their own name on this screen as they arrive. ' +
+      'Choose a code first: it\'s needed to close the screen, so no one at the door can get into the board app.</p>' +
+      '<label for="dPin1">Code to close the screen (4 to 8 digits)</label>' +
+      '<input id="dPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">' +
+      '<div class="hint" style="margin-top:8px">Forgot it later? The lock ends by itself at midnight. For an iPad left at the door, ' +
+      'also turn on Guided Access (Settings &gt; Accessibility) and set Auto-Lock to Never.</div>' +
+      '<div class="btns"><button class="btn green wide" id="dStart">Start the door screen</button></div><div id="dStartMsg"></div>');
+    const go = () => {
+      const pin = $('dPin1').value.trim();
+      if (!/^\d{4,8}$/.test(pin)) return note($('dStartMsg'), 'err', 'Use 4 to 8 digits.');
+      let p;
+      try { p = pinHash(pin); } catch (e) { p = Promise.reject(e); }
+      p.then(h => { store(DOOR_ID, { id: e0.id, day: localDay(), tag: CACHE_TAG, pin: h }); doorScreen(e0.id, e0); })
+        .catch(() => note($('dStartMsg'), 'err', 'This browser can\'t lock the screen. Update it, or use another phone or tablet.'));
+    };
+    $('dStart').onclick = go;
+    $('dPin1').onkeydown = e => { if (e.key === 'Enter') go(); };
+    setTimeout(() => $('dPin1').focus(), 50);
+  }
   function doorScreen(eventId, evIn) {
     const e0 = evIn || eventById(eventId);
-    if (!e0) { try { sessionStorage.removeItem(DOOR_ID); } catch (e) {} toast('That event wasn\'t found. Refresh and try again.', true); return; }
-    if (e0.cancelled) { toast(e0.title + ' is cancelled.', true); return; }
+    if (!e0) { doorForget(); toast('That event wasn\'t found. Refresh and try again.', true); return; }
+    const saved = doorSaved();
+    if (!saved || saved.id !== e0.id) { startDoor(eventId, evIn); return; }
+    if (e0.cancelled) { doorForget(); toast(e0.title + ' is cancelled.', true); return; }
     closeSheet();
-    try { sessionStorage.setItem(DOOR_ID, e0.id); } catch (e) {}
+    const pinH = saved.pin;
+    // Keep the private board link out of the address bar while the screen is out in public.
+    if (API_URL) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
     const ev = { id: e0.id, title: e0.title };
     const shut = ['view', 'tabs'].map(id => $(id)).concat([document.querySelector('header')]);
     shut.forEach(n => { n.inert = true; });
+    $('view').style.visibility = '';
     document.body.classList.add('door-on');
     const el = $('door');
     el.classList.remove('hidden');
@@ -1751,20 +2039,25 @@
       '<div class="d-main"><h1>Welcome! Find your name and tap it.</h1><div id="dMsg" class="note hidden"></div>' +
       '<input type="search" id="dFind" placeholder="Start typing your name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">' +
       '<div class="d-grid" id="dGrid"></div><div class="d-foot">Not on the list? Please see a board member.</div></div>' +
-      '<div class="d-pop hidden" id="dPop"></div><button type="button" class="d-done" id="dDone">Board: hold to close</button>';
+      '<div class="d-pop hidden" id="dPop"></div><button type="button" class="d-done" id="dDone" aria-label="Close (needs the code)">Close</button>';
     el.scrollTop = 0;
-    const people = D.members.filter(m => m.status !== 'Inactive');
+    // The door keeps its own copy of the member list: it keeps working if the app's data is reset (a board
+    // link turned off mid-event), and members added during the event join it on the next refresh.
+    let roster = D.members.map(m => ({ id: m.id, first: m.first, last: m.last, status: m.status }));
+    let people = roster.filter(m => m.status !== 'Inactive');
+    const byId = id => roster.find(m => m.id === id);
     const sortName = (a, b) => (a.last + ' ' + a.first).localeCompare(b.last + ' ' + b.first);
     const matches = (m, q) => q.split(/\s+/).every(w => (m.first + ' ' + m.last).toLowerCase().indexOf(w) !== -1);
     const count = () => { $('dCount').textContent = Object.keys(done).length; };
     function draw() {
       if (closed) return;
       const q = $('dFind').value.trim().toLowerCase();
-      const list = (q ? D.members.filter(m => matches(m, q)) : people).slice().sort(sortName);
+      const list = (q ? roster.filter(m => matches(m, q)) : people).slice().sort(sortName);
       $('dGrid').innerHTML = list.map(m => '<button type="button" class="d-name' + (done[m.id] ? ' in' : '') + '" data-d="' + esc(m.id) + '"><span>' +
         esc(m.last + ', ' + m.first) + '</span>' + (done[m.id] ? '<small>&#10003; Checked in</small>' : '') + '</button>').join('') ||
-        '<div class="d-none">No one by that name. Try just your last name, or see a board member.</div>';
-      $('dGrid').querySelectorAll('[data-d]').forEach(b => b.onclick = () => ask(memberById(b.dataset.d)));
+        (roster.length ? '<div class="d-none">No one by that name. Try just your last name, or see a board member.</div>'
+          : '<div class="d-none">The member list is empty. Please see a board member.</div>');
+      $('dGrid').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const m = byId(b.dataset.d); if (m) ask(m); });
       count();
     }
     // While check-ins wait on this device, look every few seconds for them to have gone, then clear the note.
@@ -1798,9 +2091,20 @@
     function checkIn(m) {
       done[m.id] = true; inflight[m.id] = true; count();
       const p = submit('checkin', { eventId: ev.id, memberId: m.id, how: 'door' }, 'Check in ' + fullName(m) + ' at ' + ev.title, null, $('dMsg'));
-      p.then(o => { delete inflight[m.id]; net(o.queued ? 'No connection: check-ins are saved on this device and sent when it\'s back.' : ''); },
-             () => { delete inflight[m.id]; delete done[m.id]; draw(); });
-      pop('<div class="d-big">&#10003;</div><h2>Welcome, ' + esc(m.first) + '!</h2><div class="muted" style="font-size:18px">You\'re checked in.</div>' +
+      // "Welcome" only once the sheet has it, or it's safely kept on this device to send later.
+      pop('<div class="d-big" aria-hidden="true">&#8987;</div><h2>Checking you in…</h2>', 60000);
+      p.then(o => {
+        delete inflight[m.id];
+        net(o.queued ? 'No connection: check-ins are saved on this device and sent when it\'s back.' : '');
+        if (!closed) welcome(m, p);
+      }, e => {
+        delete inflight[m.id]; delete done[m.id]; draw();
+        if (!closed) pop('<div class="d-big" aria-hidden="true">&#9888;</div><h2>Sorry, ' + esc(m.first) + ', that didn\'t work.</h2>' +
+          '<div class="muted" style="font-size:calc(18px * var(--ts, 1))">' + esc(e.message) + '</div><div class="muted" style="font-size:calc(18px * var(--ts, 1));margin-top:8px">Please let a board member know.</div>', 8000);
+      });
+    }
+    function welcome(m, p) {
+      pop('<div class="d-big">&#10003;</div><h2>Welcome, ' + esc(m.first) + '!</h2><div class="muted" style="font-size:calc(18px * var(--ts, 1))">You\'re checked in.</div>' +
           '<button type="button" class="d-notyou" id="dNotYou">Not ' + esc(m.first) + '? Tap here</button>', 4000);
       $('dNotYou').onclick = () => {
         delete done[m.id];
@@ -1813,10 +2117,11 @@
     }
     // Check-ins from the QR code, other phones and the board show up here too.
     function refresh() {
-      api('event', { id: ev.id }).then(d => {
+      api('doorStatus', { id: ev.id }).then(d => {
         if (closed) return;
+        if (d.members && d.members.length) { roster = d.members; people = roster.filter(m => m.status !== 'Inactive'); }
         const next = {};
-        d.checkedIn.forEach(x => { if (x.id) next[x.id] = true; });
+        d.checkedIn.forEach(id => { if (id) next[id] = true; });
         outboxItems().forEach(x => { if (x.action === 'checkin' && !x.error && x.args.eventId === ev.id) next[x.args.memberId] = true; });
         Object.keys(inflight).forEach(k => { next[k] = true; });
         Object.keys(done).forEach(k => { delete done[k]; }); Object.assign(done, next);
@@ -1835,17 +2140,37 @@
       document.removeEventListener('visibilitychange', onVis);
       if (wakeLock) wakeLock.release().catch(() => {});
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
-      try { sessionStorage.removeItem(DOOR_ID); } catch (e) {}
+      doorForget();
+      if (API_URL) { try { history.replaceState(null, '', location.pathname + '#k=' + KEY); } catch (e) {} }
       el.classList.add('hidden'); el.innerHTML = '';
       document.body.classList.remove('door-on');
       shut.forEach(n => { n.inert = false; });
       load(true);
       eventDetail(ev.id);
     }
-    // "Done" needs a 1.5-second hold, so a member can't close the screen by accident.
+    // Closing needs a 1.5-second hold and then the code.
+    let bad = 0, waitUntil = 0;
+    function askPin() {
+      pop('<h2>Close the door screen</h2><label for="dPin" class="muted" style="font-size:calc(18px * var(--ts, 1))">Type the code chosen when it was opened</label>' +
+        '<input id="dPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" style="font-size:calc(24px * var(--ts, 1));text-align:center;margin-top:8px">' +
+        '<div class="d-btns"><button class="btn green" id="dUnlock">Close the screen</button><button class="btn" id="dKeep">Back</button></div>' +
+        '<div id="dPinMsg" class="muted" style="font-size:calc(16px * var(--ts, 1));margin-top:8px" role="status"></div>', 30000);
+      $('dKeep').onclick = closePop;
+      const tryIt = () => {
+        if (Date.now() < waitUntil) { $('dPinMsg').textContent = 'Too many tries. Wait a minute and try again.'; return; }
+        pinHash($('dPin').value.trim()).then(h => {
+          if (h === pinH) return closeDoor();
+          if (++bad >= 5) { bad = 0; waitUntil = Date.now() + 60000; }
+          $('dPinMsg').textContent = 'That\'s not the code.'; $('dPin').value = ''; $('dPin').focus();
+        });
+      };
+      $('dUnlock').onclick = tryIt;
+      $('dPin').onkeydown = e => { if (e.key === 'Enter') tryIt(); };
+      setTimeout(() => $('dPin').focus(), 50);
+    }
     const btn = $('dDone');
     let hold = 0;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('holding'); hold = setTimeout(closeDoor, 1500); });
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('holding'); hold = setTimeout(() => { btn.classList.remove('holding'); askPin(); }, 1500); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, () => { btn.classList.remove('holding'); clearTimeout(hold); }));
     btn.addEventListener('contextmenu', e => e.preventDefault());
     $('dFind').oninput = draw;
@@ -1939,10 +2264,17 @@
   else {
     const c = cacheLoad();
     if (c) { D = c.d; loadedAt = c.at || 0; showHeader(D); render(); load(true); } else load(false);
-    let door = null; try { door = sessionStorage.getItem(DOOR_ID); } catch (e) {}
+    // Opened with no signal: load as soon as the connection is back.
+    window.addEventListener('online', () => { if (!D && !loading) load(false); });
+    // Ask the browser not to clear this app's saved entries when space runs low or the site isn't visited for a while.
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+    const saved = doorSaved();
+    const door = saved ? saved.id : null;
+    if (!saved) doorForget();
     if (door) {
+      $('view').style.visibility = 'hidden';   // don't flash the board app while the locked door screen comes back
       let tries = 0;
-      const resume = () => { if (D) doorScreen(door); else if (++tries < 100) setTimeout(resume, 300); };
+      const resume = () => { if (D) doorScreen(door); else if (++tries < 100) setTimeout(resume, 300); else $('view').style.visibility = ''; };
       resume();
     }
   }
@@ -1953,15 +2285,16 @@
     function busy() {
       var f = document.activeElement;
       return !document.getElementById('sheet').classList.contains('hidden') || document.body.classList.contains('door-on') ||
-        (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
+        (typeof window.fopBusy === 'function' && window.fopBusy()) || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
     }
     function check(force) {
       if (!force && Date.now() - last < 60000) return;
       last = Date.now();
-      fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store', credentials: 'omit' })
-        .then(function (r) { return r.ok ? r.text() : ''; })
-        .then(function (t) {
-          var m = /window[.]FOP_BUILD = "(\w+)"/.exec(t);
+      // A tiny file with the version, so coming back to the app doesn't download the whole page each time.
+      fetch(location.pathname.replace(/[^/]*$/, '') + 'version.json?check=' + Date.now(), { cache: 'no-store', credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (v) {
+          var m = v && /^\w+$/.test(v.build) ? [0, v.build] : null;
           if (!m || m[1] === window.FOP_BUILD) return;
           var tried = ''; try { tried = sessionStorage.getItem('fopBuildTried') || ''; } catch (e) {}
           if (tried === m[1]) return;                // switched once already this session: don't loop

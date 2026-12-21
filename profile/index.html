@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-gE0TaD4bEIOyuO+7d35YG/qHrOtM1i90Y3Rnx/8sXYc=' 'sha256-9YPB9THHcRP5R63ZoXFscmdhcaXAldEUdezGj1HXeio=' 'sha256-I6D3DHN9vSh8HEbCiN6FmNra0vUVF92GAUdi9f19fcs='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
   <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#13294b">
   <link rel="icon" type="image/png" href="../board/icon-192.png">
   <link rel="apple-touch-icon" href="../board/icon-180.png">
+  <meta name="description" content="FOP Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:title" content="FOP Lodge">
+  <meta property="og:description" content="Lodge events, RSVPs, check-in and fliers.">
+  <meta property="og:image" content="https://scvfop29.github.io/board/icon-512.png">
   <title>FOP Lodge</title>
   <script>window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec"; window.FOP_PAGE = "Profile";</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +41,7 @@
 </style>
 </head>
 <body>
-  <header id="lodge"></header>
+  <header id="lodge">FOP Lodge</header>
   <main id="app"></main>
 <script>
   /*
@@ -77,7 +83,8 @@
       start();
     }).catch(e => {
       app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + escP_(e.message) + '</p>' +
-        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>.</p></div>';
+        '<p class="small">You can also try <a href="' + escP_(FOP_API + location.search) + '">the Google version of this page</a>. ' +
+        'Questions? Reply to any lodge email.</p></div>';
     });
   }
 </script>
@@ -85,24 +92,34 @@
   let DATA = null;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+  let typed = null;
   function render(note) {
     document.getElementById('lodge').textContent = DATA.lodgeName;
     const app = document.getElementById('app');
-    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p></div>'; return; }
+    if (DATA.error) { app.innerHTML = '<div class="card"><h1>Sorry</h1><p>' + esc(DATA.error) + '</p><p class="small">Questions? Reply to any lodge email.</p></div>'; return; }
+    const t = typed || { email: '', phone: '', emailOk: DATA.emailOk, textOk: DATA.textOk };
+    // The full email and number aren't shown (links get forwarded); an empty box keeps what's on file.
     app.innerHTML =
       '<div class="card"><h1>Update my info</h1>' +
-      '<p class="muted" style="margin:0">' + esc(DATA.first + ' ' + DATA.last) + '. Please check that your details are current.</p>' +
-      '<label for="email">Email</label><input type="email" id="email" value="' + esc(DATA.email) + '" autocomplete="email">' +
-      '<label for="phone">Cell phone</label><input type="tel" id="phone" value="' + esc(DATA.phone) + '" autocomplete="tel" placeholder="(555) 555-1234">' +
-      '<label class="check"><input type="checkbox" id="emailOk"' + (DATA.emailOk ? ' checked' : '') + '><span>Send me lodge emails</span></label>' +
-      '<label class="check"><input type="checkbox" id="textOk"' + (DATA.textOk ? ' checked' : '') + '><span>Send me lodge text messages<br>' +
-      '<span class="small">I agree to receive text messages from ' + esc(DATA.lodgeName) + ' about meetings, events and lodge business at the number above. ' +
-      'Message and data rates may apply. Reply STOP at any time to opt out.</span></span></label>' +
+      '<p class="muted" style="margin:0">' + esc(DATA.first + ' ' + DATA.last) + '. Please check that your details are current. ' +
+      'Leave a box empty to keep what we have.</p>' +
+      '<label for="email">Email</label>' + (DATA.hasEmail ? '<div class="small" id="emailNow">We have: <b>' + esc(DATA.emailShown) + '</b></div>' : '') +
+      '<input type="email" id="email" value="' + esc(t.email) + '" autocomplete="email" autocapitalize="off" ' +
+        'placeholder="' + (DATA.hasEmail ? 'New email, only if it changed' : 'you@example.com') + '"' + (DATA.hasEmail ? ' aria-describedby="emailNow"' : '') + '>' +
+      '<label for="phone">Cell phone</label>' + (DATA.hasPhone ? '<div class="small" id="phoneNow">We have: <b>' + esc(DATA.phoneShown) + '</b></div>' : '') +
+      '<input type="tel" id="phone" value="' + esc(t.phone) + '" autocomplete="tel" ' +
+        'placeholder="' + (DATA.hasPhone ? 'New number, only if it changed' : '(555) 555-1234') + '"' + (DATA.hasPhone ? ' aria-describedby="phoneNow"' : '') + '>' +
+      '<label class="check"><input type="checkbox" id="emailOk"' + (t.emailOk ? ' checked' : '') + '><span>Send me lodge emails</span></label>' +
+      '<label class="check"><input type="checkbox" id="textOk"' + (t.textOk ? ' checked' : '') + '><span>Send me lodge text messages<br>' +
+      '<span class="small">I agree to receive text messages from ' + esc(DATA.lodgeName) + ' about meetings, events, fundraisers such as raffles, and lodge business ' +
+      'at my number on file. Message frequency varies. Message and data rates may apply. Reply STOP to opt out at any time, or HELP for help.</span></span></label>' +
       '<button class="submit" id="save"' + (DATA.preview ? ' disabled' : '') + '>' + (DATA.preview ? 'Preview only (test link)' : 'Save') + '</button>' +
-      (note ? '<div class="note ' + note.kind + '">' + esc(note.text) + '</div>' : '') +
-      '<p class="small" style="margin-top:14px">Your information is only seen by the lodge board and is never shared with other members.</p></div>';
+      (note ? '<div class="note ' + note.kind + '" role="status">' + esc(note.text) + '</div>' : '') +
+      '<p class="small" style="margin-top:14px">Your information is only seen by the lodge board and is never shared with other members. ' +
+      '<a href="' + esc(privacyLink()) + '" target="_blank">Privacy and contact</a></p></div>';
     document.getElementById('save').onclick = save;
   }
+  function privacyLink() { return 'https://scvfop29.github.io/privacy/'; }
 
   function save() {
     const btn = document.getElementById('save');
@@ -110,10 +127,10 @@
     const d = { email: document.getElementById('email').value, phone: document.getElementById('phone').value,
                 emailOk: document.getElementById('emailOk').checked, textOk: document.getElementById('textOk').checked };
     call('submitProfile', [DATA.token, d]).then(r => {
-      DATA = r;
+      DATA = r; typed = null;
       render({ kind: 'ok', text: r.changed ? 'Thank you! Your information has been updated.' : 'Thank you! Your information is confirmed.' });
     }, e => {
-      Object.assign(DATA, { email: d.email, phone: d.phone, emailOk: d.emailOk, textOk: d.textOk });
+      typed = d;   // keep what was typed
       render({ kind: 'err', text: e.message || 'Something went wrong. Please try again.' });
     });
   }
