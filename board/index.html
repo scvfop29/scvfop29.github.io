@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "a4d8dcd13acd"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "e2df62aa5070"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -152,6 +152,41 @@
     .err-text { color:var(--bad); }
     #sheet:focus { outline:none; }
     #hSub.offline { color:#ffd27a; font-weight:600; }
+    /* Door check-in screen (a tablet or phone at the door) */
+    #door { position:fixed; inset:0; z-index:70; background:var(--bg); overflow:auto; -webkit-overflow-scrolling:touch; padding-bottom:80px; }
+    #door .d-top { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:14px; background:var(--navy); color:#fff;
+                   padding:calc(12px + env(safe-area-inset-top)) 18px 12px; border-bottom:4px solid var(--gold); }
+    #door .d-t { flex:1; min-width:0; }
+    #door .d-lodge { font-size:13px; opacity:.8; }
+    #door .d-ev { font-size:22px; font-weight:800; line-height:1.2; }
+    #door .d-sub { font-size:14px; opacity:.85; }
+    #door .d-net { font-size:13px; color:#ffd27a; font-weight:600; margin-top:2px; }
+    #door .d-count { text-align:center; line-height:1.1; flex:none; }
+    #door .d-count b { display:block; font-size:34px; }
+    #door .d-count span { font-size:12px; opacity:.85; }
+    #door .d-warn { background:var(--warnbg); color:#6b5208; padding:8px 18px; font-size:14px; }
+    #door .d-main { max-width:1100px; margin:0 auto; padding:18px; }
+    #door h1 { font-size:26px; color:var(--navy); margin:4px 0 14px; text-align:center; }
+    #door #dFind { font-size:22px; padding:14px 16px; border-radius:12px; border:2px solid var(--line); }
+    #door .d-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; margin-top:14px; }
+    #door .d-name { font:inherit; font-size:19px; font-weight:700; text-align:left; padding:14px 16px; min-height:64px; border-radius:12px;
+                    border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; display:flex; flex-direction:column; justify-content:center; }
+    #door .d-name.in { background:var(--okbg); border-color:#9fd3b0; color:var(--ok); }
+    #door .d-name small { font-size:13px; font-weight:600; margin-top:2px; }
+    #door .d-none, #door .d-foot { text-align:center; color:var(--muted); padding:18px; font-size:16px; }
+    #door .d-pop { position:fixed; inset:0; z-index:3; background:rgba(10,20,40,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+    #door .d-card { background:#fff; border-radius:18px; padding:28px 24px; width:min(520px, 100%); text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); }
+    #door .d-card h2 { margin:0 0 6px; font-size:26px; color:var(--navy); }
+    #door .d-who { font-size:30px; font-weight:800; margin:6px 0 20px; }
+    #door .d-big { font-size:64px; color:var(--ok); line-height:1; margin-bottom:8px; }
+    #door .d-btns { display:flex; gap:10px; flex-wrap:wrap; }
+    #door .d-btns .btn { flex:1 1 180px; font-size:20px; padding:16px; }
+    #door .d-notyou { margin-top:18px; background:none; border:0; color:var(--muted); text-decoration:underline; font:inherit; font-size:15px; cursor:pointer; }
+    #door .d-done { position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:2; font:inherit; font-size:13px; color:var(--muted);
+                    border:1px solid var(--line); border-radius:20px; padding:9px 14px; background-color:#fff; cursor:pointer;
+                    background-image:linear-gradient(var(--navy), var(--navy)); background-repeat:no-repeat; background-size:0% 100%;
+                    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
+    #door .d-done.holding { background-size:100% 100%; transition:background-size 1.5s linear; color:#fff; }
   </style>
 </head>
 <body>
@@ -164,6 +199,7 @@
   <div id="backdrop" class="hidden"></div>
   <div id="sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1"><div class="sh"><div class="t" id="shTitle"></div><button id="shClose" aria-label="Close">&times;</button></div><div id="shBody"></div></div>
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+  <div id="door" class="hidden" role="dialog" aria-modal="true" aria-label="Door check-in"></div>
 
 <script>
   const KEY = (function () {
@@ -613,6 +649,12 @@
       stat(money2(mt.all), 'by everyone') + '</div><div class="hint" style="margin-top:6px">Tap to count it up by cash, check and Venmo.</div></div>';
     h += recentCard();
 
+    D.events.filter(e => e.today && !e.cancelled).forEach(e => {
+      h += '<div class="card"><h3>Today: ' + esc(e.title) + '</h3><div class="small muted">' + esc([e.time, e.location].filter(Boolean).join(' · ')) +
+        ' · ' + e.checkedIn + ' checked in</div><div class="btns"><button class="btn primary wide" data-door="' + esc(e.id) + '">Open the door check-in screen</button></div>' +
+        '<div class="hint" style="margin-top:6px">Set this phone or tablet at the door: members tap their own name as they arrive.</div></div>';
+    });
+
     const up = D.events.filter(e => e.upcoming).reverse();
     h += '<div class="card"><h3>Upcoming events</h3>' + (up.length ? up.map(e =>
       '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today && !e.cancelled ? ' <span class="pill gold">Today</span>' : '') +
@@ -655,6 +697,7 @@
     on('install', installHelp);
     wireCards();
     document.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => eventDetail(r.dataset.ev));
+    document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => doorScreen(b.dataset.door));
     on('cancelTexts', () => {
       if (!confirm('Cancel all ' + D.texts.waiting + ' waiting texts? The Shortcut will not send them.')) return;
       api('cancelTexts').then(r => { toast('Canceled ' + r.canceled + ' texts.'); load(true); }).catch(e => toast(e.message, true));
@@ -1458,7 +1501,7 @@
       stat(ev.no.length, 'no') + stat(ev.noReply.length, 'no reply') + stat(ev.checkedIn.length, 'checked in') + '</div>' +
       '<div class="btns">' + (live && !ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
       (canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '') +
-      (live ? '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button>' : '') +
+      (live ? '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button><button class="btn" id="xDoor">Door check-in screen</button>' : '') +
       (live || hasMin ? '<button class="btn" id="xMin">' + (hasMin ? 'Minutes' : 'Take minutes') + (stored(minutesKey(ev.id)) ? ' (not saved yet)' : '') + '</button>' : '') +
       '<button class="btn" id="xEdit">Edit</button>' + (live && !ev.past ? '<button class="btn danger" id="xCancel">Cancel event</button>' : '') + '</div>' +
       (live ? '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
@@ -1494,6 +1537,7 @@
     if ($('xTellAll')) $('xTellAll').onclick = () => tellThem('all');
     $('xEdit').onclick = () => eventForm(ev);
     if ($('xMin')) $('xMin').onclick = () => minutesScreen(ev);
+    if ($('xDoor')) $('xDoor').onclick = () => doorScreen(ev.id, ev);
     if ($('xCancel')) $('xCancel').onclick = () => cancelEvent(ev, false);
     if ($('xRestore')) $('xRestore').onclick = () => cancelEvent(ev, true);
     if (!live) { $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true)); return; }
@@ -1681,6 +1725,133 @@
       if (st.dirty) st.timer = setTimeout(save, 20000);
     });
   }
+  /* ---------- door check-in screen ---------- */
+  // For a tablet or phone at the door: members find their own name and tap it. The rest of the board app (phone
+  // numbers, dues) stays locked behind it until a board member holds "Done". It survives a reload, keeps the screen
+  // awake where the browser allows, and with no signal keeps check-ins on the device until the connection is back.
+  const DOOR_ID = 'fopDoor';
+  function doorScreen(eventId, evIn) {
+    const e0 = evIn || eventById(eventId);
+    if (!e0) { try { sessionStorage.removeItem(DOOR_ID); } catch (e) {} toast('That event wasn\'t found. Refresh and try again.', true); return; }
+    if (e0.cancelled) { toast(e0.title + ' is cancelled.', true); return; }
+    closeSheet();
+    try { sessionStorage.setItem(DOOR_ID, e0.id); } catch (e) {}
+    const ev = { id: e0.id, title: e0.title };
+    const shut = ['view', 'tabs'].map(id => $(id)).concat([document.querySelector('header')]);
+    shut.forEach(n => { n.inert = true; });
+    document.body.classList.add('door-on');
+    const el = $('door');
+    el.classList.remove('hidden');
+    const done = {}, inflight = {};   // member id -> checked in (from the sheet or tapped here) / still on its way
+    let popTimer = 0, refreshTimer = 0, wakeLock = null, closed = false;
+    el.innerHTML = '<div class="d-top"><div class="d-t"><div class="d-lodge">' + esc(D.lodgeName || LODGE) + '</div><div class="d-ev">' + esc(e0.title) + '</div>' +
+      '<div class="d-sub">' + esc([e0.date, e0.time, e0.location].filter(Boolean).join(' · ')) + '</div><div class="d-net hidden" id="dNet"></div></div>' +
+      '<div class="d-count"><b id="dCount">0</b><span>checked in</span></div></div>' +
+      (!e0.today ? '<div class="d-warn">For the board: this event isn\'t today (' + esc(e0.date) + '). Check-ins still count.</div>' : '') +
+      '<div class="d-main"><h1>Welcome! Find your name and tap it.</h1><div id="dMsg" class="note hidden"></div>' +
+      '<input type="search" id="dFind" placeholder="Start typing your name" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false">' +
+      '<div class="d-grid" id="dGrid"></div><div class="d-foot">Not on the list? Please see a board member.</div></div>' +
+      '<div class="d-pop hidden" id="dPop"></div><button type="button" class="d-done" id="dDone">Board: hold to close</button>';
+    el.scrollTop = 0;
+    const people = D.members.filter(m => m.status !== 'Inactive');
+    const sortName = (a, b) => (a.last + ' ' + a.first).localeCompare(b.last + ' ' + b.first);
+    const matches = (m, q) => q.split(/\s+/).every(w => (m.first + ' ' + m.last).toLowerCase().indexOf(w) !== -1);
+    const count = () => { $('dCount').textContent = Object.keys(done).length; };
+    function draw() {
+      if (closed) return;
+      const q = $('dFind').value.trim().toLowerCase();
+      const list = (q ? D.members.filter(m => matches(m, q)) : people).slice().sort(sortName);
+      $('dGrid').innerHTML = list.map(m => '<button type="button" class="d-name' + (done[m.id] ? ' in' : '') + '" data-d="' + esc(m.id) + '"><span>' +
+        esc(m.last + ', ' + m.first) + '</span>' + (done[m.id] ? '<small>&#10003; Checked in</small>' : '') + '</button>').join('') ||
+        '<div class="d-none">No one by that name. Try just your last name, or see a board member.</div>';
+      $('dGrid').querySelectorAll('[data-d]').forEach(b => b.onclick = () => ask(memberById(b.dataset.d)));
+      count();
+    }
+    // While check-ins wait on this device, look every few seconds for them to have gone, then clear the note.
+    let netTimer = 0;
+    const pending = () => outboxItems().some(x => x.action === 'checkin' && !x.error && x.args.eventId === ev.id);
+    const net = text => {
+      if (closed) return;
+      $('dNet').textContent = text || ''; $('dNet').classList.toggle('hidden', !text);
+      clearInterval(netTimer);
+      if (text) netTimer = setInterval(() => { if (!pending()) { clearInterval(netTimer); refresh(); } }, 5000);
+    };
+    function pop(html, ms) {
+      clearTimeout(popTimer);
+      $('dPop').innerHTML = '<div class="d-card">' + html + '</div>'; $('dPop').classList.remove('hidden');
+      popTimer = setTimeout(closePop, ms || 20000);
+    }
+    function closePop() {
+      if (closed) return;
+      clearTimeout(popTimer); $('dPop').classList.add('hidden'); $('dPop').innerHTML = '';
+      $('dFind').value = ''; $('dFind').blur(); draw(); el.scrollTop = 0;
+    }
+    $('dPop').onclick = e => { if (e.target === $('dPop')) closePop(); };
+    function ask(m) {
+      if (!m) return;
+      if (done[m.id]) return pop('<div class="d-big">&#10003;</div><h2>' + esc(m.first) + ', you\'re already checked in.</h2>', 3000);
+      pop('<h2>Check in as</h2><div class="d-who">' + esc(fullName(m)) + '?</div>' +
+          '<div class="d-btns"><button class="btn green" id="dYes">Yes, check me in</button><button class="btn" id="dNo">Back</button></div>');
+      $('dYes').onclick = () => checkIn(m);
+      $('dNo').onclick = closePop;
+    }
+    function checkIn(m) {
+      done[m.id] = true; inflight[m.id] = true; count();
+      const p = submit('checkin', { eventId: ev.id, memberId: m.id, how: 'door' }, 'Check in ' + fullName(m) + ' at ' + ev.title, null, $('dMsg'));
+      p.then(o => { delete inflight[m.id]; net(o.queued ? 'No connection: check-ins are saved on this device and sent when it\'s back.' : ''); },
+             () => { delete inflight[m.id]; delete done[m.id]; draw(); });
+      pop('<div class="d-big">&#10003;</div><h2>Welcome, ' + esc(m.first) + '!</h2><div class="muted" style="font-size:18px">You\'re checked in.</div>' +
+          '<button type="button" class="d-notyou" id="dNotYou">Not ' + esc(m.first) + '? Tap here</button>', 4000);
+      $('dNotYou').onclick = () => {
+        delete done[m.id];
+        p.then(o => {
+          if (o.queued) outboxSet(l => l.filter(x => !(x.action === 'checkin' && x.args.eventId === ev.id && x.args.memberId === m.id)));
+          else if (o.result && !o.result.already) return api('uncheckin', { eventId: ev.id, memberId: m.id });
+        }).catch(() => {});
+        closePop();
+      };
+    }
+    // Check-ins from the QR code, other phones and the board show up here too.
+    function refresh() {
+      api('event', { id: ev.id }).then(d => {
+        if (closed) return;
+        const next = {};
+        d.checkedIn.forEach(x => { if (x.id) next[x.id] = true; });
+        outboxItems().forEach(x => { if (x.action === 'checkin' && !x.error && x.args.eventId === ev.id) next[x.args.memberId] = true; });
+        Object.keys(inflight).forEach(k => { next[k] = true; });
+        Object.keys(done).forEach(k => { delete done[k]; }); Object.assign(done, next);
+        if (!pending()) net('');
+        draw();
+      }, e => { if (e.transient) net('No connection: check-ins are saved on this device and sent when it\'s back.'); });
+    }
+    const wake = () => { if (!closed && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); };
+    const onVis = () => { if (!document.hidden) { wake(); refresh(); } };
+    document.addEventListener('visibilitychange', onVis);
+    wake();
+    try { const fe = document.documentElement, rf = fe.requestFullscreen || fe.webkitRequestFullscreen; if (rf) { const r = rf.call(fe); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
+    function closeDoor() {
+      closed = true;
+      clearTimeout(popTimer); clearInterval(refreshTimer); clearInterval(netTimer);
+      document.removeEventListener('visibilitychange', onVis);
+      if (wakeLock) wakeLock.release().catch(() => {});
+      try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+      try { sessionStorage.removeItem(DOOR_ID); } catch (e) {}
+      el.classList.add('hidden'); el.innerHTML = '';
+      document.body.classList.remove('door-on');
+      shut.forEach(n => { n.inert = false; });
+      load(true);
+      eventDetail(ev.id);
+    }
+    // "Done" needs a 1.5-second hold, so a member can't close the screen by accident.
+    const btn = $('dDone');
+    let hold = 0;
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('holding'); hold = setTimeout(closeDoor, 1500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, () => { btn.classList.remove('holding'); clearTimeout(hold); }));
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    $('dFind').oninput = draw;
+    draw(); refresh();
+    refreshTimer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  }
   /** Cancels an event (RSVPs are kept), or takes the cancellation back. */
   function cancelEvent(ev, restore) {
     if (!restore && !confirm('Cancel ' + ev.title + '?\n\nMembers won\'t be able to RSVP or check in, and no reminder will go out. ' +
@@ -1768,6 +1939,12 @@
   else {
     const c = cacheLoad();
     if (c) { D = c.d; loadedAt = c.at || 0; showHeader(D); render(); load(true); } else load(false);
+    let door = null; try { door = sessionStorage.getItem(DOOR_ID); } catch (e) {}
+    if (door) {
+      let tries = 0;
+      const resume = () => { if (D) doorScreen(door); else if (++tries < 100) setTimeout(resume, 300); };
+      resume();
+    }
   }
 </script>
 <script>
@@ -1775,7 +1952,8 @@
     var last = 0;
     function busy() {
       var f = document.activeElement;
-      return !document.getElementById('sheet').classList.contains('hidden') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
+      return !document.getElementById('sheet').classList.contains('hidden') || document.body.classList.contains('door-on') ||
+        (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
     }
     function check(force) {
       if (!force && Date.now() - last < 60000) return;
