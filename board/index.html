@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-8B/cL7ZG0N1zNgPeMs8DPRbeekomF/gRIt5hccpNJQw=' 'sha256-yVhf0aKN3siQ/xObpwMUk+R+3a27iyzQPhOEEqe7XEI=' 'sha256-E63tDp/yfZV0lDMU6/2jipxZPIbTppU5+fNfJou9VeM='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js 'sha256-kC19ii6Pwg8ieEFAQAj6xhL85W2ANEo7A5hduSGHW5M=' 'sha256-6FCFzkv9niNVdWhTwsPIw+iZGaP2CNvQaVpv2dQQklk=' 'sha256-t3VVIbpKO/MNgYxOP5nooqVQoAIwK4C45wLiyk0dV/g=' 'sha256-E63tDp/yfZV0lDMU6/2jipxZPIbTppU5+fNfJou9VeM='; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location.replace(window.self.location.href); } catch (e) {} }</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "1b52472e9967"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "f6eabb70a7d3"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -575,7 +575,7 @@
   function shortcutUrl() { return 'shortcuts://run-shortcut?name=' + encodeURIComponent(D.shortcutName); }
   function textsButton(n) {
     return IOS
-      ? '<a class="btn green wide" href="' + esc(shortcutUrl()) + '">Send ' + n + ' text' + (n === 1 ? '' : 's') + ' now (runs ' + esc(D.shortcutName) + ')</a>' +
+      ? '<a class="btn green wide" data-shortcut href="' + esc(shortcutUrl()) + '">Send ' + n + ' text' + (n === 1 ? '' : 's') + ' now (runs ' + esc(D.shortcutName) + ')</a>' +
         '<div class="hint" style="margin-top:6px">This works only on the iPhone that has the <b>' + esc(D.shortcutName) + '</b> shortcut set up ' +
         '(the one that sends lodge texts). On any other phone, let the person with that iPhone know.</div>'
       : '<div class="hint">The person with the lodge texting iPhone sends ' + (n === 1 ? 'it' : 'them') + ' by running the <b>' + esc(D.shortcutName) +
@@ -2253,9 +2253,14 @@
   /* ---------- start ---------- */
   $('hTitle').textContent = LODGE;
   $('reload').onclick = () => load(!!D);
+  // Back from the FOP Texts shortcut: refresh at once, so the waiting-texts count is right even after a short run.
+  let shortcutAt = 0;
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a[data-shortcut]')) shortcutAt = Date.now(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !D) return;
-    if (Date.now() - loadedAt > 30000 && $('sheet').classList.contains('hidden')) load(true); else flushOutbox();
+    const fromShortcut = shortcutAt && Date.now() - shortcutAt < 3600000;
+    if ((fromShortcut || Date.now() - loadedAt > 30000) && $('sheet').classList.contains('hidden')) { shortcutAt = 0; load(true); }
+    else flushOutbox();
   });
   // Entries saved with no signal go out as soon as the phone is back online (and every half minute until then).
   window.addEventListener('online', () => { if (D) load(true); });
