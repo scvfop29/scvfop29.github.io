@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-192.png">
   <title>FOP Board</title>
-  <script>window.FOP_BUILD = "2e95c5173508"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
+  <script>window.FOP_BUILD = "a4d8dcd13acd"; window.FOP_API = "https://script.google.com/macros/s/AKfycbyKpafnBCySCzkDVAf4__SH5yPoHz6ztz75y0ataV0CH_6O8gsQZz6nA9zpExNiU6U/exec";</script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --navy:#13294b; --navy2:#1d3a66; --gold:#c9a227; --ink:#1b1b1b; --muted:#5f6670; --line:#d6dbe4; --bg:#eef1f6;
@@ -88,6 +88,9 @@
     select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:16px;
                        background:#fff; color:var(--ink); }
     textarea { resize:vertical; }
+    textarea.minutes-box { min-height:300px; line-height:1.45; resize:none; overflow:hidden; }
+    .note.warn { background:var(--warnbg); color:#6b5208; }
+    .err-text { color:var(--bad); } .warn-text { color:#6b5208; }
     .two { display:flex; gap:10px; } .two > * { flex:1; min-width:0; }
     .checks label { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:16px; cursor:pointer; }
     .checks input { width:22px; height:22px; flex:none; }
@@ -375,14 +378,18 @@
     t.className = err ? 'err' : ''; clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add('hidden'), action ? 10000 : err ? 6000 : 3200);
   }
-  let sheetFrom = null;
+  let sheetFrom = null, sheetLeave = null;
+  /** Runs (once) what the screen in the sheet asked to do before it goes away, e.g. save the minutes. */
+  function leaveSheet() { if (sheetLeave) { const f = sheetLeave; sheetLeave = null; try { f(); } catch (e) {} } }
   function openSheet(title, html) {
+    leaveSheet();
     if ($('sheet').classList.contains('hidden')) sheetFrom = document.activeElement;
     $('shTitle').textContent = title; $('shBody').innerHTML = html;
     $('sheet').classList.remove('hidden'); $('backdrop').classList.remove('hidden'); $('sheet').scrollTop = 0;
     $('sheet').focus({ preventScroll: true });
   }
   function closeSheet() {
+    leaveSheet();
     $('sheet').classList.add('hidden'); $('backdrop').classList.add('hidden'); $('shBody').innerHTML = '';
     if (sheetFrom && document.contains(sheetFrom) && sheetFrom.focus) sheetFrom.focus({ preventScroll: true });
     sheetFrom = null;
@@ -1338,6 +1345,7 @@
   function renderEvents() {
     const up = D.events.filter(e => e.upcoming).reverse(), past = D.events.filter(e => !e.upcoming).slice(0, 8);
     const row = e => '<div class="row" data-ev="' + esc(e.id) + '"><div class="main"><div class="name">' + esc(e.title) + (e.today && !e.cancelled ? ' <span class="pill gold">Today</span>' : '') +
+      (e.minutes ? ' <span class="pill">Minutes</span>' : '') +
       '</div><div class="sub">' + esc([e.date, e.time, e.location].filter(Boolean).join(' · ')) + '</div></div><div class="right">' +
       (e.cancelled ? '<span class="pill bad">Cancelled</span>' :
        e.upcoming ? '<b>' + e.yes + '</b> yes<div class="sub">' + e.maybe + ' maybe · ' + e.noReply + ' no reply</div>' : '<b>' + e.checkedIn + '</b> came<div class="sub">' + e.yes + ' said yes</div>') + '</div></div>';
@@ -1438,6 +1446,7 @@
       (x.comment ? ' <span class="hint">“' + esc(x.comment) + '”</span>' : '') +
       (x.setBy ? ' <span class="hint">(set by ' + esc(x.setBy.split('@')[0]) + ')</span>' : '')).join('<br>') || '<span class="muted">None</span>';
     const heads = ev.yes.reduce((n, x) => n + 1 + x.guests, 0);
+    const hasMin = !!(ev.minutes && ev.minutes.rev);
     let h = (!live ? '<div class="card warn" style="margin:0 0 12px"><h3 style="margin:0 0 4px;color:var(--bad)">This event is cancelled</h3>' +
         '<div class="small muted">' + esc(ev.cancelled) + '</div>' +
         '<div class="small" style="margin-top:6px">Members can\'t RSVP or check in, and no automatic reminder goes out. Let people know:</div>' +
@@ -1450,6 +1459,7 @@
       '<div class="btns">' + (live && !ev.past ? '<button class="btn primary" id="xAnn">Announce</button><button class="btn" id="xRem">Remind non-responders</button>' : '') +
       (canSet ? '<button class="btn" id="xRs">Set someone\'s RSVP</button>' : '') +
       (live ? '<button class="btn" id="xQr">Check-in QR</button><button class="btn" id="xIn">Check someone in</button>' : '') +
+      (live || hasMin ? '<button class="btn" id="xMin">' + (hasMin ? 'Minutes' : 'Take minutes') + (stored(minutesKey(ev.id)) ? ' (not saved yet)' : '') + '</button>' : '') +
       '<button class="btn" id="xEdit">Edit</button>' + (live && !ev.past ? '<button class="btn danger" id="xCancel">Cancel event</button>' : '') + '</div>' +
       (live ? '<div id="xQrBox" class="hidden" style="margin-top:12px"><div class="qr" id="xQrCode"></div><div class="hint" style="text-align:center">Members scan this at the door. Check-in works only on the day of the event.</div></div>' +
       '<div id="xInBox" class="hidden" style="margin-top:12px"><div id="xInPick"></div><div class="btns"><button class="btn green wide" id="xInSave">Check in</button></div></div>' : '') +
@@ -1483,6 +1493,7 @@
     if ($('xTellYes')) $('xTellYes').onclick = () => tellThem('event_yes');
     if ($('xTellAll')) $('xTellAll').onclick = () => tellThem('all');
     $('xEdit').onclick = () => eventForm(ev);
+    if ($('xMin')) $('xMin').onclick = () => minutesScreen(ev);
     if ($('xCancel')) $('xCancel').onclick = () => cancelEvent(ev, false);
     if ($('xRestore')) $('xRestore').onclick = () => cancelEvent(ev, true);
     if (!live) { $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true)); return; }
@@ -1515,6 +1526,160 @@
     };
     $('shBody').querySelectorAll('[data-unchk]').forEach(b => b.onclick = () => uncheckin(ev.id, b.dataset.unchk, b.dataset.name, true));
     if (canSet) wireSetRsvp(ev);
+  }
+  /* ---------- meeting minutes ---------- */
+  // One free-text box per event. Every keystroke is kept on this device right away and saved to the sheet a
+  // couple of seconds after typing stops, so a dead battery, no signal or a closed screen loses nothing.
+  // If two people write at once, the second save is refused and both versions are shown side by side.
+  const minutesKey = id => 'fopMinutes_' + CACHE_TAG + '_' + id;
+  let minutesOpen = null, minutesFlush = null;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && minutesFlush) minutesFlush(); });
+  window.addEventListener('pagehide', () => { if (minutesFlush) minutesFlush(); });
+  function minutesScreen(ev) {
+    const KEYM = minutesKey(ev.id), me = {};
+    openSheet('Minutes: ' + ev.title, '<div class="empty"><span class="spin"></span> Loading…</div>');
+    let alive = true;
+    minutesOpen = { id: ev.id, me: me };
+    const current = () => !minutesOpen || minutesOpen.me === me || minutesOpen.id !== ev.id;   // not replaced by a newer screen
+    const st = { text: '', rev: 0, info: {}, dirty: false, busy: null, again: false, conflict: null, timer: 0 };
+    const flush = () => { if (st.dirty && !st.conflict) save(); };
+    minutesFlush = flush;
+    sheetLeave = () => { alive = false; if (minutesFlush === flush) minutesFlush = null; flush(); if (st.savedAny) load(true); };
+    const keep = () => {
+      if (!current()) return;
+      if (st.dirty || st.conflict) store(KEYM, { text: st.text, rev: st.rev, at: Date.now() });
+      else try { localStorage.removeItem(KEYM); } catch (e) {}
+    };
+    const status = (text, cls) => { if (alive && $('mStatus')) { $('mStatus').textContent = text; $('mStatus').className = 'small ' + (cls || 'muted'); } };
+    const who = e => (!e ? '' : e === D.me ? 'you' : e.split('@')[0]);
+    const savedLine = () => (st.info.updated ? 'Saved to the sheet ' + st.info.updated + (st.info.by ? ' by ' + who(st.info.by) : '') + '.' : 'Nothing saved yet.');
+    const OFFLINE = 'No connection. Keep writing: the minutes are kept on this phone and saved to the sheet when the connection is back.';
+    function save() {
+      clearTimeout(st.timer);
+      if (st.busy) { st.again = true; return st.busy; }
+      if (!st.dirty || st.conflict) return Promise.resolve();
+      const sent = st.text;
+      status('Saving…');
+      st.busy = api('saveMinutes', { eventId: ev.id, text: sent, rev: st.rev }).then(r => {
+        st.busy = null;
+        if (r.conflict) { st.again = false; st.conflict = r.theirs; keep(); drawConflict(); return; }
+        st.rev = r.rev; st.info.updated = r.updated; st.info.by = r.by; st.savedAny = st.savedAny || !r.same;
+        if (st.text === sent) st.dirty = false;
+        keep(); status(savedLine()); drawDocs();
+        if (st.again || st.dirty) { st.again = false; return save(); }
+      }, e => {
+        st.busy = null; st.again = false;
+        if (e.transient) { status(OFFLINE, 'warn-text'); if (alive || current()) st.timer = setTimeout(save, 20000); }
+        else status('Not saved: ' + e.message, 'err-text');
+      });
+      return st.busy;
+    }
+    const grow = () => {
+      const b = $('mText'); if (!b) return;
+      const top = $('sheet').scrollTop;
+      b.style.height = 'auto'; b.style.height = Math.max(b.scrollHeight + 2, 300) + 'px';
+      $('sheet').scrollTop = top;
+    };
+    function draw() {
+      if (!alive) return;
+      const n = (ev.checkedIn || []).length;
+      $('shBody').innerHTML = '<div class="muted small">' + esc(ev.line || '') + '</div><div id="mConflict"></div>' +
+        '<div class="btns" style="margin:8px 0 8px">' + (n ? '<button class="btn sm" id="mPresent">+ Who checked in (' + n + ')</button>' : '') +
+        '<button class="btn sm" id="mTime">+ Time now</button><button class="btn sm" id="mBack">Back to event</button></div>' +
+        '<textarea id="mText" class="minutes-box" placeholder="Type the minutes here. They save by themselves as you go."></textarea>' +
+        '<div id="mStatus" class="small muted" style="margin-top:6px"></div><div id="mDocs" style="margin-top:14px"></div>';
+      const box = $('mText');
+      box.value = st.text; grow();
+      box.oninput = () => {
+        st.text = box.value; st.dirty = true; keep(); grow();
+        if (!st.conflict) { clearTimeout(st.timer); st.timer = setTimeout(save, 2500); if (!st.busy) status('Typing… saves in a moment.'); }
+      };
+      const insert = (t, ownLine) => {
+        const a = box.selectionStart, b = box.selectionEnd, v = box.value, pre = v.slice(0, a);
+        const lead = ownLine && pre && !/\n$/.test(pre) ? '\n' : '';
+        box.value = pre + lead + t + v.slice(b);
+        const at = a + lead.length + t.length; box.focus(); box.setSelectionRange(at, at); box.oninput();
+      };
+      if ($('mPresent')) $('mPresent').onclick = () => insert('Present (checked in, ' + n + '): ' + ev.checkedIn.map(x => x.name).join(', ') + '\n', true);
+      $('mTime').onclick = () => insert(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), false);
+      $('mBack').onclick = () => eventDetail(ev.id);
+      drawConflict(); drawDocs();
+    }
+    function drawConflict() {
+      if (!alive || !$('mConflict')) return;
+      const c = st.conflict;
+      if (!c) { $('mConflict').innerHTML = ''; return; }
+      $('mConflict').innerHTML = '<div class="card warn" style="margin:10px 0 4px"><h3 style="margin:0 0 4px">Someone else saved these minutes too</h3>' +
+        '<div class="small">' + esc((c.by ? who(c.by) : 'Someone') + ' saved a different version' + (c.updated ? ' (' + c.updated + ')' : '') +
+        ' while you were writing. Yours is in the big box below. Theirs:') + '</div>' +
+        '<textarea readonly rows="7" style="margin-top:8px;background:#fff">' + esc(c.text) + '</textarea>' +
+        '<div class="hint">Copy anything you need from theirs into yours, then choose which one to keep.</div>' +
+        '<div class="btns"><button class="btn primary" id="mMine">Keep mine</button><button class="btn" id="mTheirs">Use theirs</button></div></div>';
+      status('Not saved: choose a version above.', 'err-text');
+      $('mMine').onclick = () => { st.rev = c.rev; st.conflict = null; st.dirty = true; drawConflict(); save(); };
+      $('mTheirs').onclick = () => {
+        if (!confirm('Replace your version with theirs? What you wrote will be gone.')) return;
+        Object.assign(st, { text: c.text, rev: c.rev, conflict: null, dirty: false });
+        Object.assign(st.info, { updated: c.updated, by: c.by });
+        keep(); draw(); status(savedLine());
+      };
+    }
+    function drawDocs() {
+      if (!alive || !$('mDocs')) return;
+      const i = st.info, has = !!i.pdfRev, fresh = has && i.pdfRev === st.rev && !st.dirty;
+      $('mDocs').innerHTML = '<div class="card" style="margin:0"><h3 style="margin:0 0 6px">Google Doc &amp; PDF</h3>' +
+        '<div class="small">' + (has ? (fresh ? 'Made ' : 'The minutes changed since these were made ') + esc(i.pdfMade) + '.' : 'Not made yet.') + '</div>' +
+        '<div class="btns">' + (fresh ? '' : '<button class="btn primary" id="mMake"' + (st.text.trim() ? '' : ' disabled') + '>' + (has ? 'Update' : 'Make') + ' Google Doc &amp; PDF</button>') +
+        (has ? '<button class="btn" id="mPdf">Download PDF</button>' : '') +
+        (i.doc ? '<a class="btn" style="text-decoration:none;color:inherit" href="' + esc(i.doc) + '" target="_blank" rel="noopener">Open Google Doc</a>' : '') +
+        (fresh ? '<button class="btn sm" id="mMake">Make again</button>' : '') + '</div>' +
+        '<div class="hint" style="margin-top:8px">They go in the "FOP Minutes" folder in the lodge\'s Google Drive, which isn\'t shared with anyone. ' +
+        'Anyone with this app can download the PDF. Making them again replaces changes made in the Google Doc itself.</div>' +
+        '<div id="mDocMsg" class="note hidden"></div></div>';
+      if ($('mMake')) $('mMake').onclick = make;
+      if ($('mPdf')) $('mPdf').onclick = pdf;
+    }
+    function make() {
+      working($('mMake'), true, 'Making…');
+      Promise.resolve(save()).then(() => {
+        if (st.conflict) throw new Error('Choose which version to keep first.');
+        if (st.dirty) throw new Error('Your latest changes aren\'t saved to the sheet yet (no connection?). Try again in a moment.');
+        return api('minutesDoc', { eventId: ev.id });
+      }).then(r => {
+        Object.assign(st.info, { pdfRev: r.pdfRev, pdfMade: r.pdfMade, doc: r.doc });
+        drawDocs();
+        if (r.problem) { if ($('mDocMsg')) note($('mDocMsg'), 'warn', r.problem); } else toast('The Google Doc and PDF are ready.');
+      }).catch(e => { if (alive && $('mMake')) { working($('mMake'), false); note($('mDocMsg'), 'err', e.message); } else toast(e.message, true); });
+    }
+    function pdf() {
+      const btn = $('mPdf'); working(btn, true, 'Getting the PDF…');
+      api('minutesPdf', { eventId: ev.id }).then(r => {
+        if (document.contains(btn)) working(btn, false);
+        const bin = atob(r.data), bytes = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }).catch(e => { if (document.contains(btn)) working(btn, false); toast(e.message, true); });
+    }
+    const draft = stored(KEYM);
+    api('minutes', { eventId: ev.id }).then(m => {
+      st.info = { startedBy: m.startedBy, updated: m.updated, by: m.by, pdfRev: m.pdfRev, pdfMade: m.pdfMade, doc: m.doc };
+      st.text = m.text; st.rev = m.rev;
+      if (draft && typeof draft.text === 'string' && draft.text !== m.text) {
+        // Changes from last time that never reached the sheet. If someone saved since, save() shows both versions.
+        Object.assign(st, { text: draft.text, rev: Number(draft.rev) || 0, dirty: true });
+        draw(); toast('Brought back changes that weren\'t saved yet.'); save();
+      } else {
+        if (draft) try { localStorage.removeItem(KEYM); } catch (e) {}
+        draw(); status(savedLine());
+      }
+    }, e => {
+      if (!e.transient) { if (alive) $('shBody').innerHTML = '<div class="note err">' + esc(e.message) + '</div>'; return; }
+      Object.assign(st, draft ? { text: draft.text, rev: Number(draft.rev) || 0, dirty: true } : { text: '', rev: -1 });
+      draw(); status(OFFLINE, 'warn-text');
+      if (st.dirty) st.timer = setTimeout(save, 20000);
+    });
   }
   /** Cancels an event (RSVPs are kept), or takes the cancellation back. */
   function cancelEvent(ev, restore) {
